@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import sharp from 'sharp';
-import { toCsv } from '../src/applications/review.service';
+import { toCsv } from '../src/common/csv';
 import { samplePdf } from '../src/db/sample-pdf';
 import { startApp, type TestApp, unique } from './helpers';
 

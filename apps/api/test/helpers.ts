@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../src/app';
 import { InvitationWorker } from '../src/applications/invitation.worker';
+import { AttendanceWorker } from '../src/training/attendance.service';
 import { hashPassword } from '../src/common/crypto';
 import { readConfig } from '../src/config';
 import { DATABASE, type Database } from '../src/db/database';
@@ -49,7 +50,7 @@ export class Client {
   }
 }
 
-export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
+export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; closeSessions(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
 
 export async function startApp(env: Record<string, string> = {}): Promise<TestApp> {
   const mails: Mail[] = [];
@@ -64,6 +65,7 @@ export async function startApp(env: Record<string, string> = {}): Promise<TestAp
   const t: TestApp = {
     app, db, base, mails, mail,
     sendMail: async () => { while (await worker.tick()); },
+    closeSessions: () => app.get(AttendanceWorker, { strict: false }).tick(),
     expireInvitations: () => app.get(InvitationWorker, { strict: false }).tick(),
     client: () => new Client(base),
     async user(o = {}) {
