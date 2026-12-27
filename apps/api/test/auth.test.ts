@@ -6,6 +6,8 @@ let t: TestApp;
 before(async () => { t = await startApp(); });
 after(() => t.close());
 const student = () => `${unique('ogrenci')}@ogr.balikesir.edu.tr`;
+/** Gönderim sırası garanti değildir; e-posta alıcısına göre aranır. */
+const mailTo = (to: string) => t.mails.findLast((m) => m.to === to)!;
 const clearThrottle = () => t.db.deleteFrom('login_throttles').execute();
 
 test('kayıt yalnızca üniversite e-postasıyla yapılır', async () => {
@@ -22,7 +24,7 @@ test('kayıt, etkinleştirme ve ilk giriş; bağlantı ikinci kez çalışmaz', 
   assert.equal((await c.post('/api/auth/register', { email, fullName: 'Yeni Öğrenci' })).status, 202);
   assert.equal((await c.login(email)).status, 401);
   await t.sendMail();
-  const token = tokenFrom(t.mails.at(-1)!);
+  const token = tokenFrom(mailTo(email));
   const stored = await t.db.selectFrom('account_tokens').selectAll().execute();
   assert.ok(stored.every((s) => !s.token_hash.toString().includes(token)), 'anahtar açık halde saklanmaz');
   assert.equal((await c.post('/api/auth/complete-token', { token, password: PASSWORD })).status, 204);
@@ -36,7 +38,7 @@ test('aynı bağlantı eş zamanlı iki istekte yalnızca bir kez kullanılır',
   const u = await t.user();
   await t.client().post('/api/auth/forgot-password', { email: u.email });
   await t.sendMail();
-  const token = tokenFrom(t.mails.at(-1)!);
+  const token = tokenFrom(mailTo(u.email));
   const rs = await Promise.all([1, 2, 3, 4].map((i) => t.client().post('/api/auth/complete-token', { token, password: `yarisan uzun sifre ${i}` })));
   assert.deepEqual(rs.map((r) => r.status).sort(), [204, 400, 400, 400]);
 });
@@ -46,14 +48,14 @@ test('süresi dolmuş bağlantı reddedilir', async () => {
   await t.client().post('/api/auth/forgot-password', { email: u.email });
   await t.sendMail();
   await t.db.updateTable('account_tokens').set({ expires_at: new Date(Date.now() - 1000) }).where('user_id', '=', u.id).execute();
-  assert.equal((await t.client().post('/api/auth/complete-token', { token: tokenFrom(t.mails.at(-1)!), password: 'yepyeni uzun sifre' })).body.error.code, 'token_invalid');
+  assert.equal((await t.client().post('/api/auth/complete-token', { token: tokenFrom(mailTo(u.email)), password: 'yepyeni uzun sifre' })).body.error.code, 'token_invalid');
 });
 
 test('şifre sıfırlama bütün eski oturumları kapatır', async () => {
   const u = await t.user();
   await t.client().post('/api/auth/forgot-password', { email: u.email });
   await t.sendMail();
-  assert.equal((await t.client().post('/api/auth/complete-token', { token: tokenFrom(t.mails.at(-1)!), password: 'yepyeni uzun sifre' })).status, 204);
+  assert.equal((await t.client().post('/api/auth/complete-token', { token: tokenFrom(mailTo(u.email)), password: 'yepyeni uzun sifre' })).status, 204);
   assert.equal((await u.client.get('/api/auth/me')).body.user, null);
 });
 
@@ -143,6 +145,5 @@ test('SMTP kapalıyken kayıt korunur, e-posta sonra yeniden gönderilir', async
   assert.equal((await admin.client.post(`/api/admin/emails/${(await row()).id}/retry`)).status, 204);
   await t.sendMail();
   assert.equal((await row()).status, 'sent');
-  assert.equal(t.mails.at(-1)!.to, email);
-  assert.doesNotMatch(JSON.stringify(await row()), new RegExp(tokenFrom(t.mails.at(-1)!)), 'kuyrukta anahtar bulunmaz');
+  assert.doesNotMatch(JSON.stringify(await row()), new RegExp(tokenFrom(mailTo(email))), 'kuyrukta anahtar bulunmaz');
 });
