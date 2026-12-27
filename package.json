@@ -16,6 +16,7 @@
     "dev:api": "npm run build -w @gj/shared && npm run dev -w @gj/api",
     "dev:web": "npm run dev -w @gj/web",
     "db:migrate": "npm run build -w @gj/shared && npm run build -w @gj/api && npm run db:migrate -w @gj/api",
+    "db:reset": "npm run build -w @gj/shared && npm run build -w @gj/api && npm run db:reset -w @gj/api",
     "db:seed": "npm run db:seed -w @gj/api",
     "db:types": "npm run db:types -w @gj/api",
     "typecheck": "npm run build -w @gj/shared && tsc -p apps/api --noEmit && tsc -p apps/web --noEmit",

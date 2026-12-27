@@ -62,6 +62,8 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
       .orderBy('event_id', (ob) => ob.asc().nullsLast()).limit(1).executeTakeFirst();
     const vars: Record<string, string> = { ...(m.params as Record<string, string>) };
     if (m.user_id) vars.ad = (await this.db.selectFrom('users').select('full_name').where('id', '=', m.user_id).executeTakeFirst())?.full_name ?? '';
+    vars.adres = this.config.APP_URL;
+    if (m.event_id) vars.etkinlik = (await this.db.selectFrom('events').select('name').where('id', '=', m.event_id).executeTakeFirst())?.name ?? '';
     if (base.token) {
       if (!m.user_id) throw new Error('Hesap bulunamadı');
       const token = newToken();

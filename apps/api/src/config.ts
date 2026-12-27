@@ -11,6 +11,11 @@ const schema = z.object({
   SMTP_URL: z.string().optional().transform((v) => v || undefined),
   MAIL_FROM: z.string().default('BAUN Game Jam <noreply@example.com>'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** Boşsa apps/api/var/uploads. Üretimde kalıcı bir disk olmalıdır. */
+  UPLOAD_DIR: z.string().optional().transform((v) => v || undefined),
+  GITHUB_API_URL: z.url().default('https://api.github.com'),
+  /** İsteğe bağlı; yalnızca GitHub'ın saatlik istek sınırını yükseltir. */
+  GITHUB_TOKEN: z.string().optional().transform((v) => v || undefined),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
 }).superRefine((c, ctx) => {
   if (c.NODE_ENV !== 'production') return;

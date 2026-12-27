@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type assignRoleSchema, type createEventSchema, eventPhase, type eventStatusSchema, type EventSummary, type EventTheme, type ManagedEvent, type PublicEvent, type RoleRow, type UpdateEvent } from '@gj/shared';
+import { type assignRoleSchema, type createEventSchema, DEFAULT_FIELDS, eventPhase, type EventSettings, type eventStatusSchema, type EventSummary, type EventTheme, type ManagedEvent, type PublicEvent, type RoleRow, type UpdateEvent } from '@gj/shared';
 import type { Selectable } from 'kysely';
 import type { z } from 'zod';
 import { type Auth, isAdmin, rolesIn } from '../common/access';
@@ -7,11 +7,17 @@ import { audit } from '../common/audit';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DATABASE, type Database, type Queryable, type Trx } from '../db/database';
 import type { Events, EventThemes } from '../db/types';
+import { writeFields } from './config.service';
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
+const fileUrl = (id: string | null) => (id ? `/api/public/files/${id}` : null);
+const settingsOf = (e: Selectable<Events>) => e.settings as unknown as EventSettings;
+/** Görünürlük ayarı kapalı bilgi yanıta hiç eklenmez; arayüzde gizlemek yetmez. */
+function hideQuota(e: Selectable<Events>, s: EventSummary): EventSummary { return settingsOf(e).visibility.quota ? s : { ...s, programmerQuota: null, designerQuota: null }; }
+
 function toTheme(t: Selectable<EventThemes>): EventTheme {
-  return { colorPrimary: t.color_primary, colorAccent: t.color_accent, colorSurface: t.color_surface, colorText: t.color_text, fontHeading: t.font_heading, fontBody: t.font_body, layout: t.layout as string[] };
+  return { colorPrimary: t.color_primary, colorAccent: t.color_accent, colorSurface: t.color_surface, colorText: t.color_text, fontHeading: t.font_heading, fontBody: t.font_body, layout: t.layout as string[], logoUrl: fileUrl(t.logo_file_id), coverUrl: fileUrl(t.cover_file_id), backgroundUrl: fileUrl(t.background_file_id) };
 }
 function toSummary(e: Selectable<Events>, theme: EventTheme): EventSummary {
   return {
@@ -39,7 +45,8 @@ export class EventsService {
   }
 
   async listPublic() {
-    return this.withThemes(await this.db.selectFrom('events').selectAll().where('status', 'in', ['published', 'archived']).orderBy('year', 'desc').orderBy('created_at', 'desc').limit(200).execute());
+    const events = await this.db.selectFrom('events').selectAll().where('status', 'in', ['published', 'archived']).orderBy('year', 'desc').orderBy('created_at', 'desc').limit(200).execute();
+    return (await this.withThemes(events)).map((s, i) => hideQuota(events[i], s));
   }
 
   /** Taslak etkinlik ziyaretçiye "yok" görünür; organizatör aynı adreste ön izler. */
@@ -53,7 +60,9 @@ export class EventsService {
       this.db.selectFrom('role_assignments as r').innerJoin('users as u', 'u.id', 'r.user_id').select(['u.full_name as fullName', 'r.role'])
         .where('r.event_id', '=', e.id).where('r.role', 'in', ['organizer', 'instructor', 'assistant_instructor', 'jury']).orderBy('u.full_name').execute(),
     ]);
-    return { ...summary, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, faqs, people };
+    const { visibility } = settingsOf(e);
+    const layout = visibility.schedule ? summary.theme.layout : summary.theme.layout.filter((b) => b !== 'schedule');
+    return { ...hideQuota(e, summary), theme: { ...summary.theme, layout }, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, faqs, people: visibility.people ? people : [] };
   }
 
   async listManaged(auth: Auth) {
@@ -71,7 +80,8 @@ export class EventsService {
     if (!e) throw forbidden();
     const [summary] = await this.withThemes([e]);
     const myRoles = rolesIn(auth, id);
-    return { ...summary, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, version: e.version, myRoles, canManage: isAdmin(auth) || myRoles.includes('organizer') };
+    const faqs = await this.db.selectFrom('event_faqs').select(['question', 'answer']).where('event_id', '=', id).orderBy('sort_order').execute();
+    return { ...summary, settings: settingsOf(e), faqs, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, version: e.version, myRoles, canManage: isAdmin(auth) || myRoles.includes('organizer') };
   }
 
   async create(auth: Auth, input: z.infer<typeof createEventSchema>, ip?: string) {
@@ -87,7 +97,10 @@ export class EventsService {
         }),
       }).returning(['id', 'slug']).executeTakeFirstOrThrow();
       if (source) await this.copyConfiguration(trx, source.id, created.id);
-      else await trx.insertInto('event_themes').values({ event_id: created.id }).execute();
+      else {
+        await trx.insertInto('event_themes').values({ event_id: created.id }).execute();
+        await writeFields(trx, created.id, DEFAULT_FIELDS);
+      }
       await audit(trx, { actorId: auth.userId, action: 'event.created', eventId: created.id, entityType: 'event', entityId: created.id, detail: { name: input.name, copiedFrom: source?.id ?? null }, ip });
       return created;
     });
@@ -127,6 +140,11 @@ export class EventsService {
         programmer_quota: v.programmerQuota, designer_quota: v.designerQuota,
       };
       if (e.status === 'published') this.assertPublishable({ ...e, ...next });
+      const accepted = await trx.selectFrom('applications').select(['category', (eb) => eb.fn.countAll<string>().as('n')]).where('event_id', '=', id).where('status', '=', 'accepted').groupBy('category').execute();
+      for (const a of accepted) {
+        const [quota, field] = a.category === 'programmer' ? [v.programmerQuota, 'programmerQuota'] : [v.designerQuota, 'designerQuota'];
+        if (quota < Number(a.n)) throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { [field]: `${a.n} kişi kabul edildi, kontenjan bundan az olamaz` });
+      }
       const same = (a: unknown, b: unknown) => (a instanceof Date ? a.getTime() === (b ? Date.parse(String(b)) : NaN) : a === b);
       const changed = Object.keys(next).filter((k) => !same(e[k as keyof typeof e], next[k as keyof typeof next]));
       await trx.updateTable('events').set({ ...next, version: e.version + 1 }).where('id', '=', id).execute();

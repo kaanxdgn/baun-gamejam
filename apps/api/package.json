@@ -7,6 +7,7 @@
     "dev": "tsc -p . && node dist/src/main.js",
     "start": "node dist/src/main.js",
     "db:migrate": "node dist/src/db/migrate.js",
+    "db:reset": "node dist/src/db/reset.js",
     "db:seed": "node dist/src/db/seed.js",
     "db:types": "kysely-codegen --dialect postgres --out-file src/db/types.ts --env-file .env",
     "docs:er": "node dist/src/tools/er-diagram.js",
@@ -27,11 +28,13 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",

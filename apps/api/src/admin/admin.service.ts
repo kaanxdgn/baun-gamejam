@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { appSettingsSchema, createUserSchema, EmailRow, Page, pageQuery, userListQuery, UserRow, userStatusSchema } from '@gj/shared';
 import { sql } from 'kysely';
 import type { z } from 'zod';
+import { readFaculties } from '../applications/applicant.service';
 import { SessionService } from '../auth/session.service';
 import type { Auth } from '../common/access';
 import { audit } from '../common/audit';
@@ -82,6 +83,22 @@ export class AdminService {
     });
   }
 
+  faculties() { return readFaculties(this.db, false); }
+  async addFaculty(auth: Auth, name: string, ip?: string) {
+    await this.db.insertInto('faculties').values({ name }).execute();
+    await audit(this.db, { actorId: auth.userId, action: 'faculty.created', detail: { name }, ip });
+  }
+  async addDepartment(auth: Auth, d: { facultyId: string; name: string }, ip?: string) {
+    await this.db.insertInto('departments').values({ faculty_id: d.facultyId, name: d.name }).execute();
+    await audit(this.db, { actorId: auth.userId, action: 'department.created', detail: { name: d.name }, ip });
+  }
+  /** Silinmez, listeden kaldırılır; eski başvurular fakülte ve bölüm adını korur. */
+  async setUnitActive(auth: Auth, table: 'faculties' | 'departments', id: string, isActive: boolean, ip?: string) {
+    const r = await this.db.updateTable(table).set({ is_active: isActive }).where('id', '=', id).executeTakeFirst();
+    if (!r.numUpdatedRows) throw notFound();
+    await audit(this.db, { actorId: auth.userId, action: 'faculty.visibility_changed', entityType: table, entityId: id, detail: { isActive }, ip });
+  }
+
   getSettings() { return readSettings(this.db); }
   async saveSettings(auth: Auth, value: z.infer<typeof appSettingsSchema>, ip?: string) {
     await this.db.transaction().execute(async (trx) => {
@@ -92,19 +109,23 @@ export class AdminService {
     });
   }
 
-  async listEmails(q: z.infer<typeof pageQuery>): Promise<Page<EmailRow>> {
-    const total = await this.db.selectFrom('email_outbox').select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
-    const rows = await this.db.selectFrom('email_outbox').selectAll().orderBy('created_at', 'desc').limit(q.pageSize).offset((q.page - 1) * q.pageSize).execute();
+  async listEmails(q: z.infer<typeof pageQuery>, eventId?: string): Promise<Page<EmailRow>> {
+    let base = this.db.selectFrom('email_outbox');
+    if (eventId) base = base.where('event_id', '=', eventId);
+    const total = await base.select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
+    const rows = await base.selectAll().orderBy('created_at', 'desc').limit(q.pageSize).offset((q.page - 1) * q.pageSize).execute();
     return {
       items: rows.map((r) => ({ id: r.id, toEmail: r.to_email, templateKey: r.template_key, status: r.status, attempts: r.attempts, lastError: r.last_error, createdAt: r.created_at.toISOString(), sentAt: r.sent_at?.toISOString() ?? null })),
       total: Number(total.n), page: q.page, pageSize: q.pageSize,
     };
   }
-  async retryEmail(auth: Auth, id: string, ip?: string) {
+  async retryEmail(auth: Auth, id: string, ip?: string, eventId?: string) {
     await this.db.transaction().execute(async (trx) => {
-      const r = await trx.updateTable('email_outbox').set({ status: 'queued', attempts: 0, next_attempt_at: new Date() }).where('id', '=', id).where('status', 'in', ['failed', 'queued']).executeTakeFirst();
+      let q = trx.updateTable('email_outbox').set({ status: 'queued', attempts: 0, next_attempt_at: new Date() }).where('id', '=', id).where('status', 'in', ['failed', 'queued']);
+      if (eventId) q = q.where('event_id', '=', eventId);
+      const r = await q.executeTakeFirst();
       if (!r.numUpdatedRows) throw conflict('not_retryable', 'Bu e-posta gönderilmiş veya şu anda gönderiliyor.');
-      await audit(trx, { actorId: auth.userId, action: 'email.retried', entityType: 'email', entityId: id, ip });
+      await audit(trx, { actorId: auth.userId, action: 'email.retried', eventId, entityType: 'email', entityId: id, ip });
     });
   }
 }

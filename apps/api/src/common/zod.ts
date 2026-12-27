@@ -3,7 +3,7 @@ import { uuid } from '@gj/shared';
 import type { z } from 'zod';
 import { badRequest } from './errors';
 
-class ZodPipe implements PipeTransform {
+export class ZodPipe implements PipeTransform {
   constructor(private readonly schema: z.ZodType) {}
   transform(value: unknown) {
     const parsed = this.schema.safeParse(value ?? {});

@@ -42,6 +42,7 @@ export class ErrorFilter implements ExceptionFilter {
       if (e.code === '23505') return { status: 409, code: 'duplicate', message: 'Bu kayıt zaten var.' };
       if (e.code === '23503') return { status: 409, code: 'in_use', message: 'İlişkili kayıt bulunamadı veya kayıt başka yerde kullanılıyor.' };
       if (e.code === '23001') return { status: 409, code: 'locked', message: 'Bu kayıt kilitli, değiştirilemez.' };
+      if (e.constraint === 'quota_full') return { status: 409, code: 'quota_full', message: 'Bu kategoride boş kontenjan kalmadı.' };
       if (e.code === '23514') return { status: 400, code: 'invalid', message: 'Girilen değerler kurallara uymuyor.' };
       if (e.code === '40P01' || e.code === '40001') return { status: 409, code: 'retry', message: 'Aynı anda başka bir işlem yapıldı. Tekrar dene.' };
     }

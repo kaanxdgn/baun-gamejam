@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, HttpCode, Ip, Patch, Post, Put } from '@nestjs/common';
-import { appSettingsSchema, auditQuery, createUserSchema, pageQuery, userListQuery, userStatusSchema } from '@gj/shared';
+import { activeSchema, appSettingsSchema, auditQuery, createUserSchema, departmentSchema, facultySchema, pageQuery, userListQuery, userStatusSchema } from '@gj/shared';
 import type { z } from 'zod';
 import { AdminOnly, type Auth } from '../common/access';
 import { CurrentAuth } from '../common/access.guard';
@@ -31,6 +31,17 @@ export class AdminController {
   settings() { return this.admin.getSettings(); }
   @AdminOnly() @Put('settings') @HttpCode(204)
   saveSettings(@CurrentAuth() auth: Auth, @ZBody(appSettingsSchema) body: z.infer<typeof appSettingsSchema>, @Ip() ip: string) { return this.admin.saveSettings(auth, body, ip); }
+
+  @AdminOnly() @Get('faculties')
+  faculties() { return this.admin.faculties(); }
+  @AdminOnly() @Post('faculties') @HttpCode(204)
+  addFaculty(@CurrentAuth() auth: Auth, @ZBody(facultySchema) b: { name: string }, @Ip() ip: string) { return this.admin.addFaculty(auth, b.name, ip); }
+  @AdminOnly() @Post('departments') @HttpCode(204)
+  addDepartment(@CurrentAuth() auth: Auth, @ZBody(departmentSchema) b: z.infer<typeof departmentSchema>, @Ip() ip: string) { return this.admin.addDepartment(auth, b, ip); }
+  @AdminOnly() @Patch('faculties/:facultyId') @HttpCode(204)
+  setFaculty(@CurrentAuth() auth: Auth, @IdParam('facultyId') id: string, @ZBody(activeSchema) b: { isActive: boolean }, @Ip() ip: string) { return this.admin.setUnitActive(auth, 'faculties', id, b.isActive, ip); }
+  @AdminOnly() @Patch('departments/:departmentId') @HttpCode(204)
+  setDepartment(@CurrentAuth() auth: Auth, @IdParam('departmentId') id: string, @ZBody(activeSchema) b: { isActive: boolean }, @Ip() ip: string) { return this.admin.setUnitActive(auth, 'departments', id, b.isActive, ip); }
 
   @AdminOnly() @Get('emails')
   emails(@ZQuery(pageQuery) q: z.infer<typeof pageQuery>) { return this.admin.listEmails(q); }

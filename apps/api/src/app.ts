@@ -13,6 +13,11 @@ import { sql } from 'kysely';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { AuditService } from './admin/audit.service';
+import { ApplicantService } from './applications/applicant.service';
+import { ApplicantController, ReviewController } from './applications/applications.controller';
+import { GithubService } from './applications/github.service';
+import { InvitationWorker } from './applications/invitation.worker';
+import { ReviewService } from './applications/review.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { SessionService } from './auth/session.service';
@@ -21,8 +26,12 @@ import { AccessGuard } from './common/access.guard';
 import { ErrorFilter } from './common/error.filter';
 import { API_ROOT, CONFIG, type Config } from './config';
 import { createDatabase, DATABASE, type Database } from './db/database';
+import { EventConfigController } from './events/config.controller';
+import { EventConfigService } from './events/config.service';
 import { EventsController } from './events/events.controller';
 import { EventsService } from './events/events.service';
+import { FilesController } from './files/files.controller';
+import { FilesService } from './files/files.service';
 import { MailWorker } from './mail/mail.worker';
 import { createMailTransport, MAIL_TRANSPORT, type MailTransport } from './mail/transport';
 
@@ -50,10 +59,14 @@ class CoreModule implements OnApplicationShutdown {
 
 @Module({ controllers: [AuthController], providers: [AuthService, SessionService], exports: [SessionService] })
 class AuthModule {}
-@Module({ imports: [AuthModule], controllers: [AdminController], providers: [AdminService, AuditService], exports: [AuditService] })
+@Module({ imports: [AuthModule], controllers: [AdminController], providers: [AdminService, AuditService], exports: [AuditService, AdminService] })
 class AdminModule {}
-@Module({ imports: [AdminModule], controllers: [EventsController], providers: [EventsService] })
+@Module({ controllers: [FilesController], providers: [FilesService], exports: [FilesService] })
+class FilesModule {}
+@Module({ imports: [AdminModule, FilesModule], controllers: [EventsController, EventConfigController], providers: [EventsService, EventConfigService] })
 class EventsModule {}
+@Module({ imports: [FilesModule], controllers: [ApplicantController, ReviewController], providers: [ApplicantService, ReviewService, GithubService, InvitationWorker] })
+class ApplicationsModule {}
 @Module({ providers: [MailWorker] })
 class MailModule {}
 
@@ -62,7 +75,7 @@ export class AppModule {
   static with(config: Config, transport?: MailTransport): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot([{ ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE }]), AuthModule, AdminModule, EventsModule, MailModule],
+      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot([{ ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE }]), AuthModule, AdminModule, EventsModule, ApplicationsModule, FilesModule, MailModule],
       controllers: [HealthController],
       providers: [
         { provide: APP_GUARD, useClass: ThrottlerGuard },

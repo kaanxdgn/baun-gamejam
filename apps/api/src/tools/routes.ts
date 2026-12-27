@@ -2,12 +2,15 @@ import 'reflect-metadata';
 import { RequestMethod, type Type } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { AdminController } from '../admin/admin.controller';
+import { ApplicantController, ReviewController } from '../applications/applications.controller';
 import { HealthController } from '../app';
 import { AuthController } from '../auth/auth.controller';
 import { ACCESS, type AccessRule } from '../common/access';
+import { EventConfigController } from '../events/config.controller';
 import { EventsController } from '../events/events.controller';
+import { FilesController } from '../files/files.controller';
 
-export const CONTROLLERS: Type[] = [HealthController, AuthController, AdminController, EventsController];
+export const CONTROLLERS: Type[] = [HealthController, AuthController, AdminController, EventsController, EventConfigController, ApplicantController, ReviewController, FilesController];
 export interface RouteInfo { method: string; path: string; rule: AccessRule | undefined }
 
 /** Yetki matrisi ve yetki testleri bu listeyi kullanır; belge koddan ayrı düşemez. */

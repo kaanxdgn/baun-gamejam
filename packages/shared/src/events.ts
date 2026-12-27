@@ -1,3 +1,4 @@
+import type { EventSettings } from './event-config';
 import { z } from 'zod';
 import { blankToNull, email, phone, uuid, type Role } from './common';
 
@@ -69,12 +70,12 @@ export function eventPhase(e: Dates, now = Date.now()): EventPhase {
   return 'upcoming';
 }
 
-export interface EventTheme { colorPrimary: string; colorAccent: string; colorSurface: string; colorText: string; fontHeading: string; fontBody: string; layout: string[] }
+export interface EventTheme { colorPrimary: string; colorAccent: string; colorSurface: string; colorText: string; fontHeading: string; fontBody: string; layout: string[]; logoUrl: string | null; coverUrl: string | null; backgroundUrl: string | null }
 export interface EventSummary {
   id: string; slug: string; name: string; year: number; tagline: string | null; location: string; status: EventStatus;
   applicationStartsAt: string | null; applicationEndsAt: string | null; confirmationDeadline: string | null;
   trainingStartsAt: string | null; trainingEndsAt: string | null; jamStartsAt: string | null; jamEndsAt: string | null; resultsAt: string | null;
-  programmerQuota: number; designerQuota: number;
+  programmerQuota: number | null; designerQuota: number | null;
   theme: EventTheme;
 }
 export interface PublicEvent extends EventSummary {
@@ -83,7 +84,7 @@ export interface PublicEvent extends EventSummary {
   people: { fullName: string; role: Role }[];
 }
 export interface ManagedEvent extends EventSummary {
-  description: string; rules: string; contactEmail: string | null; contactPhone: string | null; version: number;
+  description: string; rules: string; contactEmail: string | null; contactPhone: string | null; version: number; settings: EventSettings; faqs: { question: string; answer: string }[];
   myRoles: Role[]; canManage: boolean;
 }
 export interface RoleRow { id: string; userId: string; fullName: string; email: string; role: Role; createdAt: string }

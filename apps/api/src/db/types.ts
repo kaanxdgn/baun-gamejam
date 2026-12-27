@@ -37,7 +37,7 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
-export type InvitationStatus = "confirmed" | "declined" | "expired" | "pending";
+export type InvitationStatus = "cancelled" | "confirmed" | "declined" | "expired" | "pending";
 
 export type Json = JsonValue;
 
@@ -148,6 +148,14 @@ export interface Applications {
   user_id: string;
   version: Generated<number>;
   waitlist_rank: number | null;
+}
+
+export interface ApplicationScoreboard {
+  application_id: string | null;
+  average_score: Numeric | null;
+  bonus: Numeric | null;
+  event_id: string | null;
+  review_count: number | null;
 }
 
 export interface ApplicationScores {
@@ -849,6 +857,7 @@ export interface DB {
   app_settings: AppSettings;
   application_fields: ApplicationFields;
   application_reviews: ApplicationReviews;
+  application_scoreboard: ApplicationScoreboard;
   application_scores: ApplicationScores;
   applications: Applications;
   attendance_changes: AttendanceChanges;
