@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+import { samplePdf } from '../apps/api/src/db/sample-pdf';
+import { expectAccessible, login } from './helpers';
+
+const local = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().slice(0, 16);
+
+test('eğitmen QR yoklama açar, öğrenci girişten sonra yoklamaya işlenir, materyal ve soru paylaşılır', async ({ page, browser }) => {
+  const orgCtx = await browser.newContext();
+  const org = await orgCtx.newPage();
+  await login(org, 'organizator2');
+  await org.getByRole('link', { name: /Güz Oyun Kampı/ }).click();
+  await org.getByRole('button', { name: 'Eğitimler', exact: true }).click();
+  await org.getByRole('button', { name: 'Eğitim ekle' }).click();
+  await org.getByLabel('Başlık').fill('Canlı deneme dersi');
+  await org.getByLabel('Yer', { exact: true }).fill('Laboratuvar 1');
+  await org.getByLabel('Başlangıç').fill(local(Date.now() - 10 * 60_000));
+  await org.getByLabel('Bitiş').fill(local(Date.now() + 50 * 60_000));
+  await org.getByLabel('İrem Şahin, eğitmen').check();
+  await expectAccessible(org);
+  await org.getByRole('button', { name: 'Eğitimi ekle' }).click();
+  await expect(org.getByRole('link', { name: 'Canlı deneme dersi' })).toBeVisible();
+  await orgCtx.close();
+
+  await login(page, 'egitmen2');
+  await page.getByRole('link', { name: /Güz Oyun Kampı/ }).click();
+  await expectAccessible(page);
+  await page.getByRole('link', { name: /Canlı deneme dersi/ }).click();
+  await page.getByRole('button', { name: 'Materyal ekle' }).click();
+  await page.getByLabel('Tür').selectOption({ label: 'PDF' });
+  await page.getByLabel('Başlık').fill('Ders sunumu');
+  await page.getByLabel('Dosya', { exact: true }).setInputFiles({ name: 'ders.pdf', mimeType: 'application/pdf', buffer: samplePdf(['Ders']) });
+  await page.getByRole('button', { name: 'Materyali ekle' }).click();
+  await expect(page.getByText('Ders sunumu')).toBeVisible();
+  await page.getByRole('button', { name: 'Yoklama oluştur' }).click();
+  await page.getByRole('button', { name: 'Yoklamayı oluştur' }).click();
+  await expect(page.getByRole('heading', { name: '0 / 24 kişi geldi' })).toBeVisible();
+  const issued = page.waitForResponse((r) => r.url().endsWith('/qr'));
+  await page.getByRole('button', { name: 'QR kodu göster' }).click();
+  const { token } = await (await issued).json();
+  await expect(page.getByRole('img', { name: 'Yoklama QR kodu' })).toBeVisible();
+  await expectAccessible(page);
+
+  const kidCtx = await browser.newContext();
+  const kid = await kidCtx.newPage();
+  await kid.goto(`/yoklama#${token}`);
+  await expect(kid).toHaveURL(/\/giris$/);
+  await kid.getByLabel('E-posta').fill('kampci1@ogrenci.example.com');
+  await kid.getByLabel('Şifre').fill(process.env.E2E_PASSWORD!);
+  await kid.getByRole('button', { name: 'Giriş yap' }).click();
+  await expect(kid.getByRole('heading', { name: 'Yoklaman alındı' })).toBeVisible();
+  expect(kid.url()).not.toContain(token);
+  await kid.goto('/panel');
+  await kid.getByRole('link', { name: 'Güz Oyun Kampı' }).last().click();
+  await kid.getByRole('button', { name: 'Devam durumum' }).click();
+  await expect(kid.getByText(/Derse giriş/).first()).toBeVisible();
+  await expectAccessible(kid);
+  await kid.getByRole('button', { name: 'Program', exact: true }).click();
+  await kid.getByRole('link', { name: /Canlı deneme dersi/ }).click();
+  const download = kid.waitForEvent('download');
+  await kid.getByRole('link', { name: /İndir/ }).click();
+  expect((await download).suggestedFilename()).toBe('ders.pdf');
+  await kid.getByLabel('Eğitmene sor').fill('Kayıt alınacak mı?');
+  await kid.getByRole('button', { name: 'Soruyu gönder' }).click();
+  await expect(kid.getByText('Kayıt alınacak mı?')).toBeVisible();
+  await kidCtx.close();
+
+  await expect(page.getByRole('heading', { name: '1 / 24 kişi geldi' })).toBeVisible({ timeout: 10_000 });
+  await page.getByLabel('Deniz Karaca durumu').selectOption({ label: 'Mazeretli' });
+  await page.getByLabel('Gerekçe').fill('Sağlık raporu getirdi');
+  await page.getByRole('button', { name: 'Değiştir', exact: true }).click();
+  await expect(page.getByText('Sağlık raporu getirdi')).toBeVisible();
+});
+
+test('organizatör süreyi onaylar, öder ve düzeltir; eğitmen yalnızca kendininkini görür', async ({ page, browser }) => {
+  await login(page, 'organizator2');
+  await page.getByRole('link', { name: /Güz Oyun Kampı/ }).click();
+  await page.getByRole('button', { name: 'Ücretler' }).click();
+  const row = page.locator('li', { hasText: 'İrem Şahin, Piksel sanatı ve animasyon' });
+  await row.getByRole('button', { name: 'Süreyi onayla' }).click();
+  await row.getByLabel('Onaylanan süre (dakika)').fill('90');
+  await row.getByRole('button', { name: 'Onayla', exact: true }).click();
+  await expect(row.getByText('₺900,00')).toBeVisible();
+  await row.getByRole('button', { name: 'Ödemeyi onayla' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Ödemeyi onayla' }).click();
+  await row.getByRole('button', { name: 'Ödendi işaretle' }).click();
+  await row.getByLabel('Açıklama').fill('Dekont 7');
+  await row.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(row.getByText(/^Ödendi, /)).toBeVisible();
+  await row.getByRole('button', { name: 'Düzelt' }).click();
+  await row.getByLabel('Doğru süre (dakika)').fill('120');
+  await row.getByLabel('Gerekçe').fill('Ders uzadı');
+  await row.getByRole('button', { name: 'Düzeltmeyi kaydet' }).click();
+  await expect(row.getByText(/Düzeltme: ₺900,00 yerine ₺1\.200,00\. Ders uzadı/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Devam durumu' }).click();
+  await expect(page.getByRole('cell', { name: 'Deniz Karaca' })).toBeVisible();
+  await expectAccessible(page);
+
+  const ctx = await browser.newContext();
+  const ins = await ctx.newPage();
+  await login(ins, 'yardimci');
+  await ins.getByRole('link', { name: /Güz Oyun Kampı/ }).click();
+  await ins.getByRole('button', { name: 'Hakedişlerim' }).click();
+  await expect(ins.getByText('Planlanan').first()).toBeVisible();
+  await expect(ins.getByText('İrem Şahin')).toHaveCount(0);
+  await expectAccessible(ins);
+  await ctx.close();
+});

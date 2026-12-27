@@ -12,7 +12,7 @@ test('mobilde hiçbir sayfa yana taşmaz ve menü klavyeyle açılır', async ({
   await login(page, 'yonetici');
   await fits();
   await page.getByRole('link', { name: /Kış Game Jam/ }).click();
-  for (const tab of ['Tema ve sayfa', 'Başvuru formu', 'Puanlama ayarları', 'Başvurular', 'Seçim', 'E-postalar']) {
+  for (const tab of ['Tema ve sayfa', 'Başvuru formu', 'Puanlama ayarları', 'Başvurular', 'Seçim', 'Eğitimler', 'Devam durumu', 'Ücretler', 'E-postalar']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     await expect(page.getByText('Yükleniyor')).toHaveCount(0);
     await fits();
