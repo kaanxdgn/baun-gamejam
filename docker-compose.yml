@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gamejam
+      POSTGRES_PASSWORD: gamejam
+      POSTGRES_DB: gamejam_dev
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+volumes:
+  dbdata:

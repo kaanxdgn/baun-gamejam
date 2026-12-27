@@ -1,0 +1,29 @@
+{
+  "name": "baun-gamejam",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BAÜN Oyun Geliştirme Kampı ve Game Jam Yönetim Platformu",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build -w @gj/shared && npm run build -w @gj/api && npm run build -w @gj/web",
+    "dev:api": "npm run build -w @gj/shared && npm run dev -w @gj/api",
+    "dev:web": "npm run dev -w @gj/web",
+    "db:migrate": "npm run build -w @gj/shared && npm run build -w @gj/api && npm run db:migrate -w @gj/api",
+    "db:seed": "npm run db:seed -w @gj/api",
+    "db:types": "npm run db:types -w @gj/api",
+    "typecheck": "npm run build -w @gj/shared && tsc -p apps/api --noEmit && tsc -p apps/web --noEmit",
+    "test": "npm run build -w @gj/shared && npm run test -w @gj/api",
+    "test:e2e": "playwright test -c e2e",
+    "docs:matrix": "npm run docs:matrix -w @gj/api"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

@@ -1,0 +1,38 @@
+import { z } from 'zod';
+
+export const ROLES = ['system_admin', 'organizer', 'instructor', 'assistant_instructor', 'jury', 'participant', 'applicant'] as const;
+export type Role = (typeof ROLES)[number];
+export type EventRole = Exclude<Role, 'system_admin'>;
+
+export const ROLE_LABELS: Record<Role, string> = {
+  system_admin: 'Sistem yöneticisi',
+  organizer: 'Organizatör',
+  instructor: 'Eğitmen',
+  assistant_instructor: 'Yardımcı eğitmen',
+  jury: 'Jüri',
+  participant: 'Katılımcı',
+  applicant: 'Başvuru sahibi',
+};
+
+/** Elle verilebilen roller. Katılımcı ve başvuru sahibi rolünü başvuru süreci verir. */
+export const ASSIGNABLE_ROLES = ['organizer', 'instructor', 'assistant_instructor', 'jury'] as const;
+
+/** Boş metni "değer yok" sayar; formlar boş alanı '' olarak gönderir. */
+export const blankToNull = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), schema.nullable());
+
+/** javascript: gibi şemaları reddeder. */
+export const httpUrl = z.url({ protocol: /^https?$/, error: 'Adres http:// veya https:// ile başlamalı' }).max(500);
+export const email = z.string().trim().toLowerCase().max(200).pipe(z.email('Geçerli bir e-posta adresi yaz'));
+export const uuid = z.uuid('Geçersiz kimlik');
+export const phone = z.string().trim().regex(/^\+?[0-9 ()-]{10,20}$/, 'Geçerli bir telefon numarası yaz');
+
+export const pageQuery = z.object({
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  pageSize: z.coerce.number().int().min(5).max(100).default(20),
+});
+export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; fields?: Record<string, string>; requestId: string };
+}
