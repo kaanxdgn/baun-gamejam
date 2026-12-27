@@ -1,6 +1,7 @@
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { newToken, sha256 } from '../common/crypto';
+import { IntervalWorker } from '../common/interval.worker';
 import { CONFIG, type Config } from '../config';
 import { DATABASE, type Database } from '../db/database';
 import { DEFAULT_TEMPLATES, render, TOKEN_HOURS } from './templates';
@@ -14,19 +15,9 @@ const LEASE_MINUTES = 5;
  * Sunucu gönderim ortasında kapanırsa satır, kira süresi dolunca yeniden denenir.
  */
 @Injectable()
-export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly log = new Logger('Mail');
-  private timer?: NodeJS.Timeout;
-  private running?: Promise<number>;
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) private readonly config: Config, @Inject(MAIL_TRANSPORT) private readonly transport: MailTransport) {}
-
-  onApplicationBootstrap() {
-    if (this.config.NODE_ENV === 'test') return; // Testler tick() fonksiyonunu kendisi çağırır.
-    this.timer = setInterval(() => {
-      this.running ??= this.tick().catch((e) => { this.log.error(`Kuyruk okunamadı: ${e.message}`); return 0; }).finally(() => { this.running = undefined; });
-    }, 3000);
-  }
-  async onApplicationShutdown() { clearInterval(this.timer); await this.running; }
+export class MailWorker extends IntervalWorker {
+  protected override readonly everyMs = 3000;
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) protected readonly config: Config, @Inject(MAIL_TRANSPORT) private readonly transport: MailTransport) { super(); }
 
   /** Sırası gelen e-postaları gönderir, işlenen sayıyı döndürür. */
   async tick(): Promise<number> {
@@ -63,6 +54,7 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
     const vars: Record<string, string> = { ...(m.params as Record<string, string>) };
     if (m.user_id) vars.ad = (await this.db.selectFrom('users').select('full_name').where('id', '=', m.user_id).executeTakeFirst())?.full_name ?? '';
     vars.adres = this.config.APP_URL;
+    if (m.event_id) vars.etkinlik_id = m.event_id;
     if (m.event_id) vars.etkinlik = (await this.db.selectFrom('events').select('name').where('id', '=', m.event_id).executeTakeFirst())?.name ?? '';
     if (base.token) {
       if (!m.user_id) throw new Error('Hesap bulunamadı');

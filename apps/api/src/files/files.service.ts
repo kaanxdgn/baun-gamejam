@@ -3,16 +3,18 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { MaterialKind } from '@gj/shared';
 import type { Response } from 'express';
 import sharp from 'sharp';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { API_ROOT, CONFIG, type Config } from '../config';
 import { DATABASE, type Database, type Queryable } from '../db/database';
-import { inspectPdf } from './inspect';
+import { inspectMaterial, inspectPdf } from './inspect';
 
 const MB = 1024 * 1024;
 const USER_QUOTA = 100 * MB;
 const EVENT_IMAGE_QUOTA = 200 * MB;
+const EVENT_MATERIAL_QUOTA = 2048 * MB;
 export interface Upload { buffer: Buffer; originalname: string }
 interface Stored { buffer: Buffer; name: string; mime: string; ext: string }
 
@@ -24,7 +26,7 @@ export class FilesService {
   constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) config: Config) { this.root = config.UPLOAD_DIR ? resolve(config.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads'); }
 
   /** Kaydeder, fn'i çalıştırır; fn başarısız olursa diskteki dosyayı geri siler. */
-  private async store<T>(db: Queryable, f: Stored, meta: { ownerId: string; eventId: string; purpose: string; visibility: 'public' | 'private' }, fn: (fileId: string) => Promise<T>): Promise<T> {
+  private async store<T>(db: Queryable, f: Stored, meta: { ownerId: string; eventId: string; purpose: string; visibility: 'public' | 'event' | 'private' }, fn: (fileId: string) => Promise<T>): Promise<T> {
     const key = `${randomUUID()}.${f.ext}`;
     await mkdir(this.root, { recursive: true });
     await writeFile(this.path(key), f.buffer, { mode: 0o600, flag: 'wx' });
@@ -42,6 +44,13 @@ export class FilesService {
     const used = await db.selectFrom('files').select((eb) => eb.fn.sum<string>('size_bytes').as('n')).where('owner_id', '=', meta.ownerId).where('visibility', '=', 'private').where('deleted_at', 'is', null).executeTakeFirst();
     if (Number(used?.n ?? 0) + up.buffer.length > USER_QUOTA) throw conflict('storage_quota', 'Dosya alanın doldu.');
     return this.store(db, { buffer: up.buffer, name: safeName(up.originalname, 'pdf'), mime: 'application/pdf', ext: 'pdf' }, { ...meta, purpose: 'transcript', visibility: 'private' }, fn);
+  }
+
+  async storeMaterial<T>(db: Queryable, up: Upload, kind: MaterialKind, meta: { ownerId: string; eventId: string }, fn: (fileId: string) => Promise<T>) {
+    const { mime, ext } = inspectMaterial(up.buffer, up.originalname, kind);
+    const used = await db.selectFrom('files').select((eb) => eb.fn.sum<string>('size_bytes').as('n')).where('event_id', '=', meta.eventId).where('visibility', '=', 'event').where('deleted_at', 'is', null).executeTakeFirst();
+    if (Number(used?.n ?? 0) + up.buffer.length > EVENT_MATERIAL_QUOTA) throw conflict('storage_quota', 'Etkinliğin materyal alanı doldu.');
+    return this.store(db, { buffer: up.buffer, name: safeName(up.originalname, ext), mime, ext }, { ...meta, purpose: 'material', visibility: 'event' }, fn);
   }
 
   /** Görsel yeniden kodlanır: konum gibi üst veriler ve görsele gizlenmiş içerik kaybolur. SVG kabul edilmez. */

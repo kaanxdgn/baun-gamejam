@@ -1,18 +1,18 @@
-import { Body, Controller, Delete, Get, HttpCode, Ip, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Ip, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { type ApplicationInput, applicationQuery, applicationSchema, decisionSchema, invitationResponseSchema, reviewSchema, selectionApplySchema, TRANSCRIPT_MAX_BYTES, verifySchema } from '@gj/shared';
 import type { Response } from 'express';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { type Auth, EventRoles, SignedIn } from '../common/access';
+import { sendCsv } from '../common/csv';
 import { CurrentAuth } from '../common/access.guard';
-import { IdParam, ZBody, ZodPipe, ZQuery } from '../common/zod';
+import { IdParam, ZBody, ZForm, ZQuery } from '../common/zod';
 import type { Upload } from '../files/files.service';
 import { ApplicantService } from './applicant.service';
 import { ReviewService } from './review.service';
 
 const Transcript = () => UseInterceptors(FileInterceptor('transcript', { limits: { fileSize: TRANSCRIPT_MAX_BYTES, files: 1, fields: 2, fieldSize: 100_000 } }));
-/** Çok parçalı istekte form verisi "data" alanında JSON olarak gelir. */
-const FormData = () => Body(new ZodPipe(z.preprocess((b) => { try { return JSON.parse((b as { data: string }).data); } catch { return {}; } }, applicationSchema)));
+const FormData = () => ZForm(applicationSchema);
 
 @Controller()
 export class ApplicantController {
@@ -41,9 +41,7 @@ export class ReviewController {
   @EventRoles('organizer') @Get('applications-export')
   async export(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @ZQuery(applicationQuery) q: z.infer<typeof applicationQuery>, @Ip() ip: string, @Res() res: Response) {
     const csv = await this.reviews.exportCsv(a, e, q, ip);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="basvurular.csv"');
-    res.send(csv);
+    sendCsv(res, 'basvurular', csv);
   }
   @EventRoles('organizer') @Get('applications/:applicationId')
   detail(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('applicationId') id: string) { return this.reviews.detail(a, e, id); }

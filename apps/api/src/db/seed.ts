@@ -68,9 +68,13 @@ export async function seed(url: string, password: string) {
       const passwordOf = { password_hash: passwordHash, status: 'active' as const, email_verified_at: new Date() };
       const students: string[] = [];
       for (const [n, name] of STUDENTS.entries()) students.push((await trx.insertInto('users').values({ email: `ogrenci${n + 1}@ogrenci.example.com`, full_name: name, ...passwordOf }).returning('id').executeTakeFirstOrThrow()).id);
-      await applicants(trx, done, students.slice(0, 6), 'rejected', []);
+      await applicants(trx, done, students.slice(0, 6), 'rejected', [], 0);
       // İlk öğrenci başvurusuzdur; başvuru formu onunla denenebilir.
-      await applicants(trx, open, students.slice(1), 'submitted', [ids.organizator]);
+      await applicants(trx, open, students.slice(1), 'submitted', [ids.organizator], 1);
+      const campers = [ids.katilimci];
+      for (const [n, name] of CAMPERS.entries()) campers.push((await trx.insertInto('users').values({ email: `kampci${n + 1}@ogrenci.example.com`, full_name: name, ...passwordOf }).returning('id').executeTakeFirstOrThrow()).id);
+      await applicants(trx, running, campers, 'accepted', [], 99);
+      await camp(trx, running, ids, campers);
       await trx.updateTable('events').set({ status: 'archived', archived_at: at(-370) }).where('id', '=', done).execute();
     });
   } finally {
@@ -80,14 +84,14 @@ export async function seed(url: string, password: string) {
 
 const STUDENTS = ['Zeynep Aydın', 'Emir Kılıç', 'Elif Çetin', 'Yusuf Koç', 'Azra Polat', 'Kerem Özkan', 'Melis Güneş', 'Baran Tekin', 'Duru Aslan', 'Arda Şimşek', 'Nehir Avcı', 'Efe Bozkurt', 'Lina Yavuz', 'Can Erdoğdu', 'Mira Taş', 'Ali Rüzgâr'];
 
-async function applicants(trx: Trx, eventId: string, userIds: string[], status: 'submitted' | 'rejected', reviewers: string[]) {
+async function applicants(trx: Trx, eventId: string, userIds: string[], status: 'submitted' | 'rejected' | 'accepted', reviewers: string[], offset: number) {
   const departments = await trx.selectFrom('departments').select(['id', 'faculty_id', 'name']).orderBy('name').execute();
   const criteria = await trx.selectFrom('evaluation_criteria').select('id').where('event_id', '=', eventId).where('scope', '=', 'application').execute();
   const root = process.env.UPLOAD_DIR ? resolve(process.env.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads');
   await mkdir(root, { recursive: true });
   for (const [i, userId] of userIds.entries()) {
     const u = await trx.selectFrom('users').select(['email', 'full_name']).where('id', '=', userId).executeTakeFirstOrThrow();
-    const n = Number(u.email.match(/\d+/)![0]);
+    const n = i + 1 + offset;
     const designer = n % 3 === 0;
     const d = designer ? departments.find((x) => x.name === 'Görsel İletişim Tasarımı')! : departments[n % departments.length];
     const gpa = 2.1 + ((n * 37) % 18) / 10;
@@ -95,17 +99,49 @@ async function applicants(trx: Trx, eventId: string, userIds: string[], status: 
     const key = `${randomUUID()}.pdf`;
     await writeFile(join(root, key), pdf, { mode: 0o600 });
     const file = await trx.insertInto('files').values({ owner_id: userId, event_id: eventId, purpose: 'transcript', visibility: 'private', original_name: 'ornek-transkript.pdf', storage_key: key, mime_type: 'application/pdf', size_bytes: pdf.length, sha256: createHash('sha256').update(pdf).digest() }).returning('id').executeTakeFirstOrThrow();
-    const verified = i % 4 !== 3;
+    const verified = status !== 'submitted' || i % 4 !== 3;
     const { id } = await trx.insertInto('applications').values({
-      event_id: eventId, user_id: userId, full_name: u.full_name, student_no: String(2099100000 + n), phone: `0500 000 00 ${String(n).padStart(2, '0')}`, email: u.email, faculty_id: d.faculty_id, department_id: d.id, class_year: 1 + (n % 4), gpa,
+      event_id: eventId, user_id: userId, full_name: u.full_name, student_no: String(2099100000 + n), phone: `0500 000 ${String(n).padStart(4, '0')}`, email: u.email, faculty_id: d.faculty_id, department_id: d.id, class_year: 1 + (n % 4), gpa,
       category: designer ? 'designer' : 'programmer', transcript_file_id: file.id, status, previously_rejected: status === 'submitted' && n <= 6, student_verified_at: verified ? new Date() : null,
       experience: n % 2 ? 'Bir derste küçük bir platform oyunu yaptım.' : null, tools: designer ? 'Figma, Aseprite, Blender' : 'C#, Unity, Git', motivation: 'Bir oyunu ekiple baştan sona tamamlamak ve bitirmeyi öğrenmek istiyorum.',
     }).returning('id').executeTakeFirstOrThrow();
     await trx.insertInto('role_assignments').values({ user_id: userId, role: 'applicant', event_id: eventId }).execute();
+    if (status === 'accepted') {
+      await trx.insertInto('invitations').values({ application_id: id, status: 'confirmed', respond_by: at(-14, 23), responded_at: at(-16) }).execute();
+      await trx.insertInto('role_assignments').values({ user_id: userId, role: 'participant', event_id: eventId }).onConflict((oc) => oc.columns(['user_id', 'role', 'event_id']).doNothing()).execute();
+    }
     for (const reviewer of i % 5 === 4 ? [] : reviewers) {
       const r = await trx.insertInto('application_reviews').values({ application_id: id, reviewer_id: reviewer }).returning('id').executeTakeFirstOrThrow();
       await trx.insertInto('application_scores').values(criteria.map((c, k) => ({ review_id: r.id, criterion_id: c.id, score: 4 + ((n * 5 + k * 3) % 7) }))).execute();
     }
+  }
+}
+
+const CAMPERS = ['Deniz Karaca', 'Ada Sönmez', 'Mete Arslan', 'Ceren Uysal', 'Kuzey Doğan', 'Eylül Kaplan', 'Atlas Yücel', 'Asya Keskin', 'Poyraz Güler', 'Derin Aktaş', 'Toprak Işık', 'Nil Karataş', 'Çınar Öz', 'Bade Turan', 'Rüzgâr Ateş', 'Ela Bulut', 'Doruk Sarı', 'İpek Coşkun', 'Alp Eren Tan', 'Masal Yalın', 'Ege Sezer', 'Lara Duman', 'Onur Bayrak'];
+
+/** Güz kampı: biten eğitimlerin yoklaması ve hakedişi, gelecek eğitimlerin programı. */
+async function camp(trx: Trx, eventId: string, ids: Record<Person, string>, campers: string[]) {
+  const program = [
+    { day: -2, from: 10, to: 13, title: 'Unity’ye giriş', body: 'Arayüz, sahne, bileşenler ve ilk hareket kodu.' }, { day: -1, from: 10, to: 12, title: 'Piksel sanatı ve animasyon', body: 'Palet seçimi, karakter çizimi ve dört kareli yürüme döngüsü.' },
+    { day: 1, from: 10, to: 13, title: 'Bölüm tasarımı', body: 'Zorluk eğrisi, öğretici bölüm ve oyuncu testleri.' }, { day: 2, from: 13, to: 16, title: 'Ses ve oyun hissi', body: 'Ses efektleri, kamera sarsıntısı ve geri bildirim.' }, { day: 3, from: 10, to: 12, title: 'Git ile takım çalışması', body: 'Dal açma, birleştirme ve sahne dosyalarında çakışma çözme.' },
+  ];
+  const staff = [{ user: ids.egitmen2, role: 'instructor' as const, rate: 60000 }, { user: ids.yardimci, role: 'assistant_instructor' as const, rate: 35000 }];
+  await trx.insertInto('fee_rates').values(staff.map((s) => ({ event_id: eventId, user_id: s.user, role: s.role, hourly_rate_kurus: s.rate }))).execute();
+  for (const [k, p] of program.entries()) {
+    const minutes = (p.to - p.from) * 60, done = p.day < 0;
+    const { id } = await trx.insertInto('trainings').values({ event_id: eventId, title: p.title, description: p.body, location: 'Mühendislik Fakültesi, Laboratuvar 2', starts_at: at(p.day, p.from), ends_at: at(p.day, p.to) }).returning('id').executeTakeFirstOrThrow();
+    await trx.insertInto('training_staff').values(staff.map((s) => ({ training_id: id, user_id: s.user, role: s.role }))).execute();
+    await trx.insertInto('earnings').values(staff.map((s, i) => ({
+      training_id: id, user_id: s.user, role: s.role, planned_minutes: minutes, ...(done && { actual_minutes: minutes }),
+      ...(k === 0 && { approved_minutes: minutes, rate_kurus_snapshot: s.rate, amount_kurus: (minutes * s.rate) / 60, approved_by: ids.organizator2, approved_at: at(-1, 18), status: i === 0 ? ('paid' as const) : ('pending_payment' as const), ...(i === 0 && { paid_at: at(-1, 19), payment_note: 'Örnek ödeme' }) }),
+    }))).execute();
+    if (!done) continue;
+    await trx.insertInto('training_materials').values([{ training_id: id, kind: 'note', title: 'Ders özeti', body: `${p.title}: derste yapılan örneği evde baştan kurup bir özellik ekle.`, created_by: ids.egitmen2 }, { training_id: id, kind: 'link', title: 'Unity belgeleri', url: 'https://docs.unity3d.com/Manual/index.html', created_by: ids.egitmen2 }]).execute();
+    const s = await trx.insertInto('attendance_sessions').values({ training_id: id, label: 'Derse giriş', starts_at: at(p.day, p.from), late_after: new Date(at(p.day, p.from).getTime() + 15 * 60_000), closes_at: at(p.day, p.from + 1), processed_at: at(p.day, p.from + 1), created_by: ids.egitmen2 }).returning('id').executeTakeFirstOrThrow();
+    await trx.insertInto('attendance_records').values(campers.map((user_id, i) => { const status = (i + k) % 11 === 5 ? ('absent' as const) : (i + k) % 7 === 3 ? ('late' as const) : i === 8 ? ('excused' as const) : ('present' as const); return { session_id: s.id, user_id, status, source: status === 'absent' ? 'system' : status === 'excused' ? 'manual' : 'qr', recorded_at: at(p.day, p.from) }; })).execute();
+    const q = await trx.insertInto('training_questions').values({ training_id: id, author_id: campers[k + 1], body: k ? 'Paletteki renk sayısını kaçta tutmalıyız?' : 'Rigidbody ile Transform hareketi arasındaki fark ne?' }).returning('id').executeTakeFirstOrThrow();
+    if (!k) await trx.insertInto('training_answers').values({ question_id: q.id, author_id: ids.egitmen2, body: 'Rigidbody fizik motoruna uyar ve çarpışmaları hesaba katar, Transform nesneyi doğrudan taşır.' }).execute();
+    await trx.insertInto('training_ratings').values(campers.slice(0, 6).map((user_id, i) => ({ training_id: id, user_id, rating: 3 + (i % 3), comment: i === 1 ? 'Örnekler anlaşılırdı.' : null }))).execute();
   }
 }
 
@@ -139,6 +175,6 @@ if (require.main === module) {
   const password = process.env.SEED_PASSWORD ?? '';
   if (password.length < 10) { console.error('SEED_PASSWORD en az 10 karakter olmalı.'); process.exit(1); }
   seed(process.env.DATABASE_URL!, password).then(
-    () => console.log(`Örnek veri eklendi. Hesaplar: ${Object.keys(PEOPLE).map((p) => `${p}@example.com`).join(', ')}, ogrenci1@ogrenci.example.com - ogrenci16@ogrenci.example.com. Şifre: .env içindeki SEED_PASSWORD.`),
+    () => console.log(`Örnek veri eklendi. Hesaplar: ${Object.keys(PEOPLE).map((p) => `${p}@example.com`).join(', ')}, ogrenci1-16@ogrenci.example.com, kampci1-23@ogrenci.example.com. Şifre: .env içindeki SEED_PASSWORD.`),
     (e) => { console.error(e.message); process.exit(1); });
 }

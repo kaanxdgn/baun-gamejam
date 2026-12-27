@@ -1,4 +1,5 @@
 import { inflateSync } from 'node:zlib';
+import type { MaterialKind } from '@gj/shared';
 import { badRequest } from '../common/errors';
 
 const reject = (field: string, message: string) => badRequest('file_rejected', message, { [field]: message });
@@ -9,13 +10,13 @@ const EICAR = ['X5O!P%@AP[4\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS-TEST-F
 export function inspectPdf(data: Buffer, field: string) {
   if (!/^%PDF-[12]\.\d/.test(data.subarray(0, 8).toString('latin1')) || !data.subarray(-2048).includes('%%EOF')) throw reject(field, 'Bu dosya geçerli bir PDF değil');
   if (data.includes(EICAR)) throw reject(field, 'Dosya güvenlik kontrolünden geçemedi');
-  const text = visibleStructure(data);
+  const text = visibleStructure(data, field);
   if (/\/Encrypt\b/.test(text)) throw reject(field, 'Şifreli PDF kabul edilmiyor. Dosyayı açıp "PDF olarak kaydet" ile yeniden kaydet');
   if (/\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia)\b/.test(text)) throw reject(field, 'PDF içinde çalıştırılabilir içerik veya ek dosya var. Dosyayı açıp "PDF olarak kaydet" ile yeniden kaydet');
 }
 
 /** Akış içerikleri (resim, yazı) atılır; sıkıştırılmış nesne akışları açılıp metne eklenir. /J#61vaScript gibi gizlemeler çözülür. */
-function visibleStructure(data: Buffer) {
+function visibleStructure(data: Buffer, field: string) {
   const parts: string[] = [];
   let at = 0, budget = 30 * 1024 * 1024;
   for (;;) {
@@ -29,9 +30,47 @@ function visibleStructure(data: Buffer) {
       let from = start + 6;
       while (data[from] === 13 || data[from] === 10) from++;
       try { const out = inflateSync(data.subarray(from, end), { maxOutputLength: Math.max(1, budget) }); budget -= out.length; parts.push(out.toString('latin1')); }
-      catch { throw badRequest('file_rejected', 'PDF okunamadı. Dosyayı açıp yeniden kaydet', { transcript: 'PDF okunamadı. Dosyayı açıp yeniden kaydet' }); }
+      catch { throw reject(field, 'PDF okunamadı. Dosyayı açıp yeniden kaydet'); }
     }
     at = end + 9;
   }
   return parts.join(' ').replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+}
+
+const EXECUTABLE = /\.(exe|dll|scr|com|bat|cmd|msi|ps1|vbs|vbe|wsf|hta|lnk|jar|apk|app|dmg|pkg)$/i;
+const SOURCE_TEXT = /\.(txt|md|json|csv|xml|ya?ml|c|h|cpp|hpp|cs|java|py|js|ts|gd|shader|glsl|hlsl|lua|rs|go|kt|swift|sql)$/i;
+
+/** ZIP'in dosya listesini okur, içini açmaz. Liste okunamıyorsa dosya reddedilir. */
+function zipEntries(data: Buffer): string[] | null {
+  const end = data.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  if (end < 0 || end + 22 > data.length) return null;
+  const count = data.readUInt16LE(end + 10);
+  let at = data.readUInt32LE(end + 16);
+  const names: string[] = [];
+  for (let i = 0; i < count; i++) {
+    if (at + 46 > data.length || data.readUInt32LE(at) !== 0x02014b50) return null;
+    const n = data.readUInt16LE(at + 28);
+    names.push(data.toString('utf8', at + 46, at + 46 + n));
+    at += 46 + n + data.readUInt16LE(at + 30) + data.readUInt16LE(at + 32);
+  }
+  return names.length ? names : null;
+}
+
+export function inspectMaterial(data: Buffer, name: string, kind: MaterialKind): { mime: string; ext: string } {
+  const field = 'file';
+  if (data.includes(EICAR)) throw reject(field, 'Dosya güvenlik kontrolünden geçemedi');
+  const head = data.subarray(0, 5).toString('latin1');
+  if ((kind === 'pdf' || kind === 'slides') && head === '%PDF-') { inspectPdf(data, field); return { mime: 'application/pdf', ext: 'pdf' }; }
+  if ((kind === 'slides' || kind === 'source') && head.startsWith('PK')) {
+    const entries = zipEntries(data);
+    if (!entries) throw reject(field, 'Dosya bozuk veya okunamıyor');
+    if (entries.some((e) => EXECUTABLE.test(e) || /vbaProject\.bin$/i.test(e))) throw reject(field, 'Dosyanın içinde çalıştırılabilir içerik veya makro var');
+    const deck = entries.includes('[Content_Types].xml') && entries.some((e) => e.startsWith('ppt/'));
+    if (kind === 'slides' && deck) return { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ext: 'pptx' };
+    if (kind === 'source') return { mime: 'application/zip', ext: 'zip' };
+  }
+  if (kind === 'source' && SOURCE_TEXT.test(name) && !data.includes(0)) return { mime: 'text/plain; charset=utf-8', ext: name.split('.').at(-1)!.toLowerCase() };
+  if (kind === 'video' && data.subarray(4, 8).toString('latin1') === 'ftyp') return { mime: 'video/mp4', ext: 'mp4' };
+  const allowed: Partial<Record<MaterialKind, string>> = { pdf: 'PDF', slides: 'PDF veya PPTX', source: 'ZIP veya düz metin kaynak dosyası', video: 'MP4' };
+  throw reject(field, allowed[kind] ? `Bu tür için ${allowed[kind]} yükle` : 'Bu tür için dosya yüklenemez');
 }

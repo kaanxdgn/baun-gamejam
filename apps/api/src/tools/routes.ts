@@ -9,8 +9,9 @@ import { ACCESS, type AccessRule } from '../common/access';
 import { EventConfigController } from '../events/config.controller';
 import { EventsController } from '../events/events.controller';
 import { FilesController } from '../files/files.controller';
+import { AttendanceController, FeesController, TrainingController } from '../training/training.controller';
 
-export const CONTROLLERS: Type[] = [HealthController, AuthController, AdminController, EventsController, EventConfigController, ApplicantController, ReviewController, FilesController];
+export const CONTROLLERS: Type[] = [HealthController, AuthController, AdminController, EventsController, EventConfigController, ApplicantController, ReviewController, FilesController, TrainingController, AttendanceController, FeesController];
 export interface RouteInfo { method: string; path: string; rule: AccessRule | undefined }
 
 /** Yetki matrisi ve yetki testleri bu listeyi kullanır; belge koddan ayrı düşemez. */

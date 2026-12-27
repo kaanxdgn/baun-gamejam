@@ -1,20 +1,13 @@
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { IntervalWorker } from '../common/interval.worker';
 import { CONFIG, type Config } from '../config';
 import { DATABASE, type Database } from '../db/database';
 import { closeInvitation } from './decisions';
 
 /** Süresi dolan davetleri kapatır. Her davet kendi transaction'ındadır; biri hata verirse diğerleri etkilenmez. */
 @Injectable()
-export class InvitationWorker implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly log = new Logger('Invitations');
-  private timer?: NodeJS.Timeout;
-  private running?: Promise<unknown>;
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) private readonly config: Config) {}
-  onApplicationBootstrap() {
-    if (this.config.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => { this.running ??= this.tick().catch((e) => this.log.error(e.message)).finally(() => { this.running = undefined; }); }, 60_000);
-  }
-  async onApplicationShutdown() { clearInterval(this.timer); await this.running; }
+export class InvitationWorker extends IntervalWorker {
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) protected readonly config: Config) { super(); }
 
   async tick() {
     const due = await this.db.selectFrom('invitations as i').innerJoin('applications as a', 'a.id', 'i.application_id').innerJoin('events as e', 'e.id', 'a.event_id')

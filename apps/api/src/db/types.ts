@@ -205,8 +205,20 @@ export interface AttendanceSessions {
   id: Generated<string>;
   label: string;
   late_after: Timestamp;
+  processed_at: Timestamp | null;
   starts_at: Timestamp;
   training_id: string;
+}
+
+export interface AttendanceSummary {
+  absent: number | null;
+  event_id: string | null;
+  excused: number | null;
+  late: number | null;
+  percent: Numeric | null;
+  present: number | null;
+  total: number | null;
+  user_id: string | null;
 }
 
 export interface AuditLogs {
@@ -864,6 +876,7 @@ export interface DB {
   attendance_qr_tokens: AttendanceQrTokens;
   attendance_records: AttendanceRecords;
   attendance_sessions: AttendanceSessions;
+  attendance_summary: AttendanceSummary;
   audit_logs: AuditLogs;
   awards: Awards;
   budget_categories: BudgetCategories;

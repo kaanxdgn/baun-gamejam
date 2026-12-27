@@ -1,6 +1,6 @@
 import { Body, Param, type PipeTransform, Query } from '@nestjs/common';
 import { uuid } from '@gj/shared';
-import type { z } from 'zod';
+import { type z, z as zod } from 'zod';
 import { badRequest } from './errors';
 
 export class ZodPipe implements PipeTransform {
@@ -16,3 +16,5 @@ export class ZodPipe implements PipeTransform {
 export const ZBody = (schema: z.ZodType) => Body(new ZodPipe(schema));
 export const ZQuery = (schema: z.ZodType) => Query(new ZodPipe(schema));
 export const IdParam = (name: string) => Param(name, new ZodPipe(uuid));
+/** Çok parçalı istekte form verisi "data" alanında JSON olarak gelir. */
+export const ZForm = (schema: z.ZodType) => Body(new ZodPipe(zod.preprocess((b) => { try { return JSON.parse((b as { data: string }).data); } catch { return {}; } }, schema)));

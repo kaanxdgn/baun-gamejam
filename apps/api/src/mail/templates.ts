@@ -20,6 +20,9 @@ export const DEFAULT_TEMPLATES: Record<string, Template> = {
   application_waitlisted: { subject: '{{etkinlik}}: yedek listedesin', body: 'Merhaba {{ad}},\n\n{{etkinlik}} için yedek listeye alındın. Bir yer boşalır ve sıra sana gelirse e-posta göndereceğiz. Durumunu panelinden takip edebilirsin:\n{{adres}}/panel' },
   application_rejected: { subject: '{{etkinlik}} başvurunun sonucu', body: 'Merhaba {{ad}},\n\n{{etkinlik}} için bu kez sana yer ayıramadık. Emeğin için teşekkür ederiz. Sonraki etkinliklere yeniden başvurabilirsin; daha önce başvurmuş olman değerlendirmede dikkate alınır.' },
   invitation_expired: { subject: '{{etkinlik}}: davetinin süresi doldu', body: 'Merhaba {{ad}},\n\n{{etkinlik}} daveti süresi içinde onaylanmadığı için yerin yedek listeye açıldı. Bunun bir yanlışlık olduğunu düşünüyorsan etkinlik sayfasındaki iletişim adresine yazabilirsin.' },
+  training_changed: { subject: '{{etkinlik}}: {{egitim}} programı değişti', body: 'Merhaba {{ad}},\n\n{{egitim}} eğitiminin programı değişti.\n\n{{degisiklik}}\n\nGüncel program:\n{{adres}}/kamp/{{etkinlik_id}}' },
+  training_cancelled: { subject: '{{etkinlik}}: {{egitim}} iptal edildi', body: 'Merhaba {{ad}},\n\n{{tarih}} tarihindeki {{egitim}} eğitimi iptal edildi.\n\nGüncel program:\n{{adres}}/kamp/{{etkinlik_id}}' },
+  attendance_warning: { subject: '{{etkinlik}}: devam durumun', body: 'Merhaba {{ad}},\n\nDevam oranın %{{oran}} oldu. Etkinliği tamamlamış sayılmak için en az %{{sinir}} gerekiyor. Bir yanlışlık varsa eğitmenine veya organizatöre yaz.\n\nAyrıntılar:\n{{adres}}/kamp/{{etkinlik_id}}?bolum=devam' },
 };
 export const TOKEN_HOURS: Record<token_purpose, number> = { activation: 48, password_reset: 1 };
 

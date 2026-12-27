@@ -33,6 +33,10 @@ import { EventsService } from './events/events.service';
 import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
 import { MailWorker } from './mail/mail.worker';
+import { AttendanceService, AttendanceWorker } from './training/attendance.service';
+import { FeesService } from './training/fees.service';
+import { AttendanceController, FeesController, TrainingController } from './training/training.controller';
+import { TrainingService } from './training/training.service';
 import { createMailTransport, MAIL_TRANSPORT, type MailTransport } from './mail/transport';
 
 @Controller('health')
@@ -67,6 +71,8 @@ class FilesModule {}
 class EventsModule {}
 @Module({ imports: [FilesModule], controllers: [ApplicantController, ReviewController], providers: [ApplicantService, ReviewService, GithubService, InvitationWorker] })
 class ApplicationsModule {}
+@Module({ imports: [FilesModule], controllers: [TrainingController, AttendanceController, FeesController], providers: [TrainingService, AttendanceService, AttendanceWorker, FeesService] })
+class TrainingModule {}
 @Module({ providers: [MailWorker] })
 class MailModule {}
 
@@ -75,7 +81,7 @@ export class AppModule {
   static with(config: Config, transport?: MailTransport): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot([{ ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE }]), AuthModule, AdminModule, EventsModule, ApplicationsModule, FilesModule, MailModule],
+      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot([{ ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE }]), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, FilesModule, MailModule],
       controllers: [HealthController],
       providers: [
         { provide: APP_GUARD, useClass: ThrottlerGuard },

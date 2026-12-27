@@ -10,6 +10,7 @@ export const eventSettingsSchema = z.object({
     autoInviteWaitlist: z.boolean(),
     responseHours: z.coerce.number().int().min(6, 'En az 6 saat').max(336, 'En fazla 336 saat (14 gün)'),
   }),
+  attendance: z.object({ minPercent: z.coerce.number().int().min(0, '0 ile 100 arasında yaz').max(100, '0 ile 100 arasında yaz'), latePercent: z.coerce.number().int().min(0).max(100), excused: z.enum(['exclude', 'present', 'absent']), qrSeconds: z.coerce.number().int().min(15, 'En az 15 saniye').max(300, 'En fazla 300 saniye') }),
 });
 export type EventSettings = z.infer<typeof eventSettingsSchema>;
 

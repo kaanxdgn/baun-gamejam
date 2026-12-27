@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import { likePattern } from '../admin/audit.service';
 import type { Auth } from '../common/access';
 import { audit } from '../common/audit';
+import { toCsv } from '../common/csv';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DATABASE, type Database, type Queryable, type Trx } from '../db/database';
 import { readCriteria, readFields } from '../events/config.service';
@@ -187,12 +188,6 @@ export class ReviewService {
     const tr = (n: unknown) => (n === null ? '' : String(round(Number(n))).replace('.', ','));
     return toCsv([head, ...rows.map((r) => [r.full_name, r.student_no, r.email, r.phone, r.faculty, r.department, CLASS_YEARS[r.class_year], tr(r.gpa), CATEGORIES[r.category], APPLICATION_STATUS[r.status], r.invitation ? INVITATION_STATUS[r.invitation] : '', r.previously_rejected ? 'Evet' : 'Hayır', tr(r.average_score), tr(r.bonus)])]);
   }
-}
-
-/** Excel, = + - @ ile başlayan hücreyi formül sayar; başına tırnak konur. Noktalı virgül Türkçe Excel'in ayracıdır. */
-export function toCsv(rows: string[][]) {
-  const cell = (v: string) => { const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; return /[";\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
-  return '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
 type Raw = Awaited<ReturnType<ReturnType<ReviewService['rows']>['executeTakeFirstOrThrow']>>;
