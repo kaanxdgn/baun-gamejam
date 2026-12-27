@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test';
 
 export async function login(page: Page, who: string) {
   await page.goto('/giris');
-  await page.getByLabel('E-posta').fill(`${who}@example.com`);
+  await page.getByLabel('E-posta').fill(who.includes('@') ? `${who}.example.com` : `${who}@example.com`);
   await page.getByLabel('Şifre').fill(process.env.E2E_PASSWORD!);
   await page.getByRole('button', { name: 'Giriş yap' }).click();
   await expect(page).toHaveURL(/\/panel$/);

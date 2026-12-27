@@ -11,9 +11,20 @@ test('mobilde hiçbir sayfa yana taşmaz ve menü klavyeyle açılır', async ({
   await fits();
   await login(page, 'yonetici');
   await fits();
+  await page.getByRole('link', { name: /Kış Game Jam/ }).click();
+  for (const tab of ['Tema ve sayfa', 'Başvuru formu', 'Puanlama ayarları', 'Başvurular', 'Seçim', 'E-postalar']) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(page.getByText('Yükleniyor')).toHaveCount(0);
+    await fits();
+  }
+  await page.getByRole('button', { name: 'Başvurular', exact: true }).click();
+  await page.getByRole('button', { name: 'Emir Kılıç' }).click();
+  await expect(page.getByRole('heading', { name: 'Manuel karar' })).toBeVisible();
+  await fits();
   await page.getByRole('button', { name: 'Menü' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('link', { name: 'Yönetim' }).click();
+  await page.getByLabel('Ad veya e-posta ara').fill('Ece');
   await expect(page.getByRole('cell', { name: /Ece Yıldırım/ })).toBeVisible();
   await fits();
   await expectAccessible(page);

@@ -87,6 +87,7 @@ test('organizatör yalnızca kendi etkinliğini yönetir', async ({ page }) => {
 test('yönetim ekranları ve koyu tema erişilebilirlik kurallarına uyar', async ({ page }) => {
   await login(page, 'yonetici');
   await page.getByRole('link', { name: 'Yönetim' }).click();
+  await page.getByLabel('Ad veya e-posta ara').fill('Ece');
   await expect(page.getByRole('cell', { name: /Ece Yıldırım/ })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Koyu tema' }).click();
