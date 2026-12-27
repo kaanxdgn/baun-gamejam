@@ -1,0 +1,24 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createTransport } from 'nodemailer';
+import { API_ROOT, type Config } from '../config';
+
+export interface Mail { to: string; subject: string; text: string }
+export interface MailTransport { send(m: Mail): Promise<void> }
+export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
+
+export function createMailTransport(config: Config): MailTransport {
+  if (config.SMTP_URL) {
+    const smtp = createTransport(config.SMTP_URL, { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } as object);
+    return { send: async (m) => void (await smtp.sendMail({ from: config.MAIL_FROM, ...m })) };
+  }
+  // Yalnızca geliştirme ve test: readConfig üretimde SMTP_URL ister.
+  const dir = join(API_ROOT, 'var', 'mail');
+  let n = 0;
+  return {
+    async send(m) {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, `${Date.now()}-${n++}-${m.to.replace(/[^a-z0-9@.]/gi, '_')}.txt`), `Kime: ${m.to}\nKonu: ${m.subject}\n\n${m.text}\n`);
+    },
+  };
+}

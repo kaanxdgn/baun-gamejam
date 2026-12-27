@@ -1,0 +1,113 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Controller, type DynamicModule, Get, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import cookieParser from 'cookie-parser';
+import express, { type NextFunction, type Response } from 'express';
+import helmet from 'helmet';
+import { sql } from 'kysely';
+import { AdminController } from './admin/admin.controller';
+import { AdminService } from './admin/admin.service';
+import { AuditService } from './admin/audit.service';
+import { AuthController } from './auth/auth.controller';
+import { AuthService } from './auth/auth.service';
+import { SessionService } from './auth/session.service';
+import { type AppRequest, Public } from './common/access';
+import { AccessGuard } from './common/access.guard';
+import { ErrorFilter } from './common/error.filter';
+import { API_ROOT, CONFIG, type Config } from './config';
+import { createDatabase, DATABASE, type Database } from './db/database';
+import { EventsController } from './events/events.controller';
+import { EventsService } from './events/events.service';
+import { MailWorker } from './mail/mail.worker';
+import { createMailTransport, MAIL_TRANSPORT, type MailTransport } from './mail/transport';
+
+@Controller('health')
+export class HealthController {
+  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  @Public() @Get()
+  async check() { await sql`SELECT 1`.execute(this.db); return { status: 'ok' }; }
+}
+
+/** Yapılandırma, veritabanı ve e-posta aktarımı: bütün modüllerin ortak altyapısı. */
+@Module({})
+class CoreModule implements OnApplicationShutdown {
+  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  async onApplicationShutdown() { await this.db.destroy(); }
+  static with(config: Config, transport?: MailTransport): DynamicModule {
+    const providers = [
+      { provide: CONFIG, useValue: config },
+      { provide: DATABASE, useFactory: () => createDatabase(config.DATABASE_URL) },
+      { provide: MAIL_TRANSPORT, useValue: transport ?? createMailTransport(config) },
+    ];
+    return { module: CoreModule, global: true, providers, exports: providers };
+  }
+}
+
+@Module({ controllers: [AuthController], providers: [AuthService, SessionService], exports: [SessionService] })
+class AuthModule {}
+@Module({ imports: [AuthModule], controllers: [AdminController], providers: [AdminService, AuditService], exports: [AuditService] })
+class AdminModule {}
+@Module({ imports: [AdminModule], controllers: [EventsController], providers: [EventsService] })
+class EventsModule {}
+@Module({ providers: [MailWorker] })
+class MailModule {}
+
+@Module({})
+export class AppModule {
+  static with(config: Config, transport?: MailTransport): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot([{ ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE }]), AuthModule, AdminModule, EventsModule, MailModule],
+      controllers: [HealthController],
+      providers: [
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: AccessGuard },
+        { provide: APP_FILTER, useClass: ErrorFilter },
+      ],
+    };
+  }
+}
+
+export async function createApp(config: Config, transport?: MailTransport): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.with(config, transport), { bodyParser: false, logger: config.NODE_ENV === 'test' ? ['error'] : undefined });
+  const log = new Logger('HTTP');
+  app.set('trust proxy', config.TRUST_PROXY);
+  app.disable('x-powered-by');
+  app.use(helmet({
+    contentSecurityPolicy: { useDefaults: false, directives: {
+      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
+      objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+    } },
+    hsts: config.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true } : false,
+  }));
+  app.use((req: AppRequest, res: Response, next: NextFunction) => {
+    req.id = randomUUID();
+    res.setHeader('X-Request-Id', req.id);
+    if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
+    const started = Date.now();
+    // Sorgu metni, gövde ve başlıklar yazılmaz; kişisel veri ve anahtar içerebilirler.
+    if (config.NODE_ENV !== 'test') res.on('finish', () => log.log(`${req.id} ${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`));
+    next();
+  });
+  app.use(express.json({ limit: '200kb' }));
+  app.use(cookieParser());
+  app.setGlobalPrefix('api');
+
+  // Üretimde arayüz de buradan sunulur: tek adres, dolayısıyla CORS gerekmez.
+  const web = resolve(API_ROOT, '../web/dist');
+  if (existsSync(web)) {
+    app.use(express.static(web, { index: false, setHeaders: (res, path) => { if (path.includes(`${web}/assets`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
+    app.use((req: AppRequest, res: Response, next: NextFunction) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api') || /\.\w+$/.test(req.path)) return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(join(web, 'index.html'));
+    });
+  }
+  app.enableShutdownHooks();
+  return app;
+}
