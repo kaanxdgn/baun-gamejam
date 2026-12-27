@@ -32,6 +32,8 @@ const router = createBrowserRouter([{
     { element: <RequireUser />, children: [
       { path: '/etkinlik/:slug/basvuru', element: page(() => import('./pages/apply'), 'Apply') },
       { path: '/panel', element: page(events, 'MyEvents') }, { path: '/panel/etkinlik/:eventId', element: page(events, 'ManageEvent') },
+      { path: '/kamp/:eventId', element: page(() => import('./pages/camp'), 'Camp') }, { path: '/kamp/:eventId/egitim/:trainingId', element: page(() => import('./pages/training'), 'Training') },
+      { path: '/kamp/:eventId/yoklama/:sessionId', element: page(() => import('./pages/roster'), 'RosterPage') }, { path: '/yoklama', element: page(() => import('./pages/check-in'), 'CheckIn') },
       { path: '/profil', element: page(() => import('./pages/profile'), 'Profile') }, { path: '/sifre-degistir', element: page(auth, 'ChangePasswordPage') },
     ] },
     { element: <RequireUser admin />, children: [{ path: '/yonetim', element: page(admin, 'Admin') }] },

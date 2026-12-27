@@ -1,6 +1,10 @@
 const TZ = 'Europe/Istanbul';
 export const formatDate = (iso: string | null, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) => (iso ? new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, ...opts }).format(new Date(iso)) : '');
 export const formatDateTime = (iso: string | null) => formatDate(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const formatTime = (iso: string) => formatDate(iso, { hour: '2-digit', minute: '2-digit' });
+export const formatMoney = (n: number | null) => (n === null ? '' : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(n));
+export const formatPercent = (n: number | null) => (n === null ? 'Henüz yok' : `%${String(n).replace('.', ',')}`);
+export const formatMinutes = (m: number | null) => (m === null ? '' : `${Math.floor(m / 60) ? `${Math.floor(m / 60)} sa ` : ''}${m % 60 || m < 60 ? `${m % 60} dk` : ''}`.trim());
 export function formatRange(a: string | null, b: string | null) {
   if (!a || !b) return 'Tarih açıklanacak';
   return new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, day: 'numeric', month: 'long' }).formatRange(new Date(a), new Date(b));

@@ -8,6 +8,7 @@ import { Field, FormError, Select, TextArea, useForm } from '../ui/form';
 import { Confirm, Empty, Failure, Loading, toast } from '../ui/parts';
 import { AuditTable } from './audit-table';
 import { Emails } from './emails';
+import { AttendanceTab, FeesTab, TrainingsTab } from './event-camp';
 import { ApplicationsTab, SelectionTab } from './event-applications';
 import { FormTab, ScoringTab, ThemeTab } from './event-config';
 import { MyApplications } from './my-applications';
@@ -27,8 +28,8 @@ export function MyEvents() {
       <div className="row row-between"><h1>Panelim</h1>{me!.isSystemAdmin && !creating && <button className="btn btn-main" onClick={() => setCreating(true)}>Etkinlik oluştur</button>}</div>
       {creating && <CreateEvent events={data} onClose={() => setCreating(false)} />}
       <MyApplications />
-      {data.length > 0 && <section><h2>Görevli olduğun etkinlikler</h2><ul className="lines">{data.map((e) => <li key={e.id}><div><Link to={`/panel/etkinlik/${e.id}`}><b>{e.name} {e.year}</b></Link><span>{PHASE_LABELS[eventPhase(e)]}, {formatRange(e.applicationStartsAt, e.resultsAt)}</span></div><Status value={e.status} /></li>)}</ul></section>}
-      {joined.length > 0 && <section><h2>Katıldığın etkinlikler</h2><ul className="lines">{joined.map((r) => <li key={r.role + r.eventId}><b>{r.eventName}</b><span>{ROLE_LABELS[r.role]}</span></li>)}</ul></section>}
+      {data.length > 0 && <section><h2>Görevli olduğun etkinlikler</h2><ul className="lines">{data.map((e) => <li key={e.id}><div><Link to={me!.isSystemAdmin || me!.roles.some((r) => r.eventId === e.id && r.role === 'organizer') ? `/panel/etkinlik/${e.id}` : `/kamp/${e.id}`}><b>{e.name} {e.year}</b></Link><span>{PHASE_LABELS[eventPhase(e)]}, {formatRange(e.applicationStartsAt, e.resultsAt)}</span></div><Status value={e.status} /></li>)}</ul></section>}
+      {joined.length > 0 && <section><h2>Katıldığın etkinlikler</h2><ul className="lines">{joined.map((r) => <li key={r.role + r.eventId}><Link to={`/kamp/${r.eventId}`}><b>{r.eventName}</b></Link><span>Kamp alanını aç</span></li>)}</ul></section>}
       {!data.length && !me!.roles.length && !creating && <Empty title="Henüz bir etkinlikte yer almıyorsun"><p>Açık başvuruları görmek için <Link to="/">etkinliklere bak</Link>.</p></Empty>}
     </div>
   );
@@ -41,7 +42,7 @@ function CreateEvent({ events, onClose }: { events: EventSummary[]; onClose: () 
     <div className="row"><button className="btn btn-main" disabled={f.busy}>Etkinlik oluştur</button><button type="button" className="btn" onClick={onClose}>Vazgeç</button></div></form>;
 }
 
-const TABS = [['bilgiler', 'Bilgiler'], ['tema', 'Tema ve sayfa'], ['form', 'Başvuru formu'], ['puanlama', 'Puanlama ayarları'], ['basvurular', 'Başvurular'], ['secim', 'Seçim'], ['gorevliler', 'Görevliler'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları']] as const;
+const TABS = [['bilgiler', 'Bilgiler'], ['tema', 'Tema ve sayfa'], ['form', 'Başvuru formu'], ['puanlama', 'Puanlama ayarları'], ['basvurular', 'Başvurular'], ['secim', 'Seçim'], ['egitimler', 'Eğitimler'], ['devam', 'Devam durumu'], ['ucretler', 'Ücretler'], ['gorevliler', 'Görevliler'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları']] as const;
 export function ManageEvent() {
   const { eventId } = useParams();
   const [params, setParams] = useSearchParams();
@@ -52,11 +53,11 @@ export function ManageEvent() {
   return (
     <div className="wrap">
       <div className="row row-between"><h1>{e.name} {e.year}</h1><Status value={e.status} /></div>
-      <p>{PHASE_LABELS[eventPhase(e)]}. <Link to={`/etkinlik/${e.slug}`}>{e.status === 'draft' ? 'Sayfayı ön izle' : 'Etkinlik sayfasını aç'}</Link></p>
+      <p>{PHASE_LABELS[eventPhase(e)]}. <Link to={`/etkinlik/${e.slug}`}>{e.status === 'draft' ? 'Sayfayı ön izle' : 'Etkinlik sayfasını aç'}</Link>{' '}<Link to={`/kamp/${e.id}`}>Kamp alanı</Link></p>
       {!e.canManage ? <p>Bu etkinlikteki görevin: {e.myRoles.map((r) => ROLE_LABELS[r].toLocaleLowerCase('tr')).join(', ')}. Etkinlik ayarlarını organizatörler yönetir.</p> : <>
         <StatusActions e={e} />
         <nav className="tabs" aria-label="Etkinlik bölümleri">{TABS.map(([k, label]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{label}</button>)}</nav>
-        {tab === 'tema' ? <ThemeTab key={e.id} e={e} /> : tab === 'form' ? <FormTab e={e} /> : tab === 'puanlama' ? <ScoringTab e={e} /> : tab === 'basvurular' ? <ApplicationsTab e={e} /> : tab === 'secim' ? <SelectionTab e={e} /> : tab === 'epostalar' ? <Emails base={`/events/${e.id}`} /> : tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}
+        {tab === 'egitimler' ? <TrainingsTab e={e} /> : tab === 'devam' ? <AttendanceTab e={e} /> : tab === 'ucretler' ? <FeesTab e={e} /> : tab === 'tema' ? <ThemeTab key={e.id} e={e} /> : tab === 'form' ? <FormTab e={e} /> : tab === 'puanlama' ? <ScoringTab e={e} /> : tab === 'basvurular' ? <ApplicationsTab e={e} /> : tab === 'secim' ? <SelectionTab e={e} /> : tab === 'epostalar' ? <Emails base={`/events/${e.id}`} /> : tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}
       </>}
     </div>
   );

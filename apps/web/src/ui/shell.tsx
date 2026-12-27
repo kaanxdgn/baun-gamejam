@@ -47,7 +47,7 @@ export function RequireUser({ admin }: { admin?: boolean }) {
   const loc = useLocation();
   if (isPending) return <Loading />;
   if (error) return <Failure error={error} retry={refetch} />;
-  if (!me) return <Navigate to="/giris" replace state={{ from: loc.pathname }} />;
+  if (!me) return <Navigate to="/giris" replace state={{ from: loc.pathname + loc.search + loc.hash }} />;
   if (me.mustChangePassword && loc.pathname !== '/sifre-degistir') return <Navigate to="/sifre-degistir" replace />;
   if (admin && !me.isSystemAdmin) return <div className="state"><h1>Bu sayfayı yalnızca sistem yöneticisi açabilir</h1><Link to="/panel">Panelime dön</Link></div>;
   return <Outlet />;

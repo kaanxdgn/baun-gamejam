@@ -6,7 +6,7 @@ import { formatDateTime } from '../lib/format';
 import { Empty, Failure, Loading, Pager, toast } from '../ui/parts';
 
 export const EMAIL_STATUS = { queued: 'Sırada', sending: 'Gönderiliyor', sent: 'Gönderildi', failed: 'Gönderilemedi' };
-export const EMAIL_KIND: Record<string, string> = { account_activation: 'Hesap etkinleştirme', password_reset: 'Şifre sıfırlama', account_exists: 'Hesap zaten var', application_received: 'Başvuru alındı', application_accepted: 'Kabul', application_waitlisted: 'Yedek liste', application_rejected: 'Ret', invitation_expired: 'Davet süresi doldu' };
+export const EMAIL_KIND: Record<string, string> = { account_activation: 'Hesap etkinleştirme', password_reset: 'Şifre sıfırlama', account_exists: 'Hesap zaten var', application_received: 'Başvuru alındı', application_accepted: 'Kabul', application_waitlisted: 'Yedek liste', application_rejected: 'Ret', invitation_expired: 'Davet süresi doldu', training_changed: 'Program değişikliği', training_cancelled: 'Eğitim iptali', attendance_warning: 'Devam uyarısı' };
 export function Emails({ base }: { base: string }) {
   const [page, setPage] = useState(1);
   const q = useQuery({ queryKey: ['emails', base, page], queryFn: () => get<Page<EmailRow>>(`${base}/emails?page=${page}`), placeholderData: (p) => p });
