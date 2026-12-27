@@ -1,0 +1,119 @@
+import { ASSIGNABLE_ROLES, assignRoleSchema, type AuditRow, createEventSchema, eventPhase, type EventStatus, type EventSummary, type ManagedEvent, type Page, PHASE_LABELS, ROLE_LABELS, type RoleRow, STATUS_LABELS, updateEventSchema } from '@gj/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { api, get, queryClient, useMe } from '../lib/api';
+import { formatRange, fromInput, toInput } from '../lib/format';
+import { Field, FormError, Select, TextArea, useForm } from '../ui/form';
+import { Confirm, Empty, Failure, Loading, toast } from '../ui/parts';
+import { AuditTable } from './audit-table';
+
+const useEvents = () => useQuery({ queryKey: ['events'], queryFn: () => get<EventSummary[]>('/events') });
+export const Status = ({ value }: { value: EventStatus }) => <span className={`tag tag-${value}`}>{STATUS_LABELS[value]}</span>;
+
+export function MyEvents() {
+  const { data: me } = useMe();
+  const { data, error, isPending, refetch } = useEvents();
+  const [creating, setCreating] = useState(false);
+  if (isPending) return <Loading />;
+  if (error) return <Failure error={error} retry={refetch} />;
+  const joined = me!.roles.filter((r) => r.role === 'participant' || r.role === 'applicant');
+  return (
+    <div className="wrap">
+      <div className="row row-between"><h1>Panelim</h1>{me!.isSystemAdmin && !creating && <button className="btn btn-main" onClick={() => setCreating(true)}>Etkinlik oluştur</button>}</div>
+      {creating && <CreateEvent events={data} onClose={() => setCreating(false)} />}
+      {data.length > 0 && <section><h2>Görevli olduğun etkinlikler</h2><ul className="lines">{data.map((e) => <li key={e.id}><div><Link to={`/panel/etkinlik/${e.id}`}><b>{e.name} {e.year}</b></Link><span>{PHASE_LABELS[eventPhase(e)]}, {formatRange(e.applicationStartsAt, e.resultsAt)}</span></div><Status value={e.status} /></li>)}</ul></section>}
+      {joined.length > 0 && <section><h2>Katıldığın etkinlikler</h2><ul className="lines">{joined.map((r) => <li key={r.role + r.eventId}><b>{r.eventName}</b><span>{ROLE_LABELS[r.role]}</span></li>)}</ul></section>}
+      {!data.length && !joined.length && !creating && <Empty title="Henüz bir etkinlikte yer almıyorsun"><p>Açık başvuruları görmek için <Link to="/">etkinliklere bak</Link>.</p></Empty>}
+    </div>
+  );
+}
+function CreateEvent({ events, onClose }: { events: EventSummary[]; onClose: () => void }) {
+  const navigate = useNavigate();
+  const f = useForm({ name: '', year: String(new Date().getFullYear()), copyFromId: '' }, createEventSchema, async (d) => { const { id } = await api<{ id: string }>('POST', '/events', d); await queryClient.invalidateQueries({ queryKey: ['events'] }); toast('Etkinlik taslak olarak oluşturuldu'); navigate(`/panel/etkinlik/${id}`); });
+  return <form className="panel" onSubmit={f.submit} noValidate><h2>Yeni etkinlik</h2><FormError>{f.failure}</FormError><div className="grid"><Field label="Etkinlik adı" {...f.field('name')} /><Field label="Yıl" type="number" {...f.field('year')} />
+    <Select label="Ayarları kopyala" hint="Metinler, tema, sorular, kriterler ve kontenjanlar kopyalanır. Tarihler ve kişiler kopyalanmaz." {...f.field('copyFromId')}><option value="">Boş başla</option>{events.map((e) => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}</Select></div>
+    <div className="row"><button className="btn btn-main" disabled={f.busy}>Etkinlik oluştur</button><button type="button" className="btn" onClick={onClose}>Vazgeç</button></div></form>;
+}
+
+const TABS = [['bilgiler', 'Bilgiler'], ['gorevliler', 'Görevliler'], ['kayitlar', 'İşlem kayıtları']] as const;
+export function ManageEvent() {
+  const { eventId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { data: e, error, isPending, refetch } = useQuery({ queryKey: ['event', eventId], queryFn: () => get<ManagedEvent>(`/events/${eventId}`) });
+  if (isPending) return <Loading />;
+  if (error) return <Failure error={error} retry={refetch} />;
+  const tab = params.get('bolum') ?? 'bilgiler';
+  return (
+    <div className="wrap">
+      <div className="row row-between"><h1>{e.name} {e.year}</h1><Status value={e.status} /></div>
+      <p>{PHASE_LABELS[eventPhase(e)]}. <Link to={`/etkinlik/${e.slug}`}>{e.status === 'draft' ? 'Sayfayı ön izle' : 'Etkinlik sayfasını aç'}</Link></p>
+      {!e.canManage ? <p>Bu etkinlikteki görevin: {e.myRoles.map((r) => ROLE_LABELS[r].toLocaleLowerCase('tr')).join(', ')}. Etkinlik ayarlarını organizatörler yönetir.</p> : <>
+        <StatusActions e={e} />
+        <nav className="tabs" aria-label="Etkinlik bölümleri">{TABS.map(([k, label]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{label}</button>)}</nav>
+        {tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}
+      </>}
+    </div>
+  );
+}
+function StatusActions({ e }: { e: ManagedEvent }) {
+  const { data: me } = useMe();
+  const [target, setTarget] = useState<EventStatus | null>(null);
+  const text: Record<EventStatus, [string, string, string]> = {
+    published: ['Etkinliği yayınla', 'Etkinlik sayfası herkese açılır ve başvuru tarihleri geçerli olur.', 'Yayınla'],
+    draft: ['Taslağa çevir', 'Etkinlik sayfası ziyaretçilere kapanır. Başvuru alınmışsa bu işlem yapılamaz.', 'Taslağa çevir'],
+    archived: ['Etkinliği arşivle', 'Etkinlik bilgileri ve teması kilitlenir. Kilidi yalnızca sistem yöneticisi açabilir.', 'Arşivle'],
+  };
+  const reopening = e.status === 'archived';
+  const [title, body, action] = target ? (reopening ? ['Arşivden çıkar', 'Etkinlik yeniden düzenlenebilir hale gelir. Gerekçen işlem kayıtlarına yazılır.', 'Arşivden çıkar'] : text[target]) : ['', '', ''];
+  return (
+    <div className="row">
+      {e.status === 'draft' && <button className="btn btn-main" onClick={() => setTarget('published')}>Yayınla</button>}
+      {e.status === 'published' && <><button className="btn" onClick={() => setTarget('draft')}>Taslağa çevir</button>{eventPhase(e) === 'finished' && <button className="btn" onClick={() => setTarget('archived')}>Arşivle</button>}</>}
+      {reopening && me?.isSystemAdmin && <button className="btn" onClick={() => setTarget('published')}>Arşivden çıkar</button>}
+      {target && <Confirm title={title} action={action} needsReason={reopening} onClose={() => setTarget(null)} onConfirm={async (reason) => { await api('POST', `/events/${e.id}/status`, { status: target, reason }); await queryClient.invalidateQueries(); toast('Etkinlik durumu değişti'); }}><p>{body}</p></Confirm>}
+    </div>
+  );
+}
+
+const DATES = [['applicationStartsAt', 'Başvuru başlangıcı'], ['applicationEndsAt', 'Başvuru bitişi'], ['confirmationDeadline', 'Katılım onayı son tarihi'], ['trainingStartsAt', 'Eğitim başlangıcı'], ['trainingEndsAt', 'Eğitim bitişi'], ['jamStartsAt', 'Yarışma başlangıcı'], ['jamEndsAt', 'Yarışma bitişi'], ['resultsAt', 'Sonuçların açıklanması']] as const;
+function EditEvent({ e }: { e: ManagedEvent }) {
+  const locked = e.status === 'archived';
+  const initial = { name: e.name, year: String(e.year), tagline: e.tagline ?? '', description: e.description, location: e.location, contactEmail: e.contactEmail ?? '', contactPhone: e.contactPhone ?? '', rules: e.rules, programmerQuota: String(e.programmerQuota), designerQuota: String(e.designerQuota), version: e.version,
+    ...Object.fromEntries(DATES.map(([k]) => [k, e[k]])) as Record<(typeof DATES)[number][0], string | null> };
+  const f = useForm(initial, updateEventSchema, async (d) => { await api('PATCH', `/events/${e.id}`, d); toast('Etkinlik kaydedildi'); await queryClient.invalidateQueries(); });
+  return (
+    <form onSubmit={f.submit} noValidate><fieldset disabled={locked}>
+      {locked && <p className="banner">Bu etkinlik arşivlendi, bilgileri değiştirilemez.</p>}
+      <h2>Tanıtım</h2><div className="grid"><Field label="Etkinlik adı" {...f.field('name')} /><Field label="Yıl" type="number" {...f.field('year')} /><Field label="Kısa tanıtım" {...f.field('tagline')} /><Field label="Konum" {...f.field('location')} /><Field label="İletişim e-postası" type="email" {...f.field('contactEmail')} /><Field label="İletişim telefonu" type="tel" {...f.field('contactPhone')} /></div>
+      <TextArea label="Açıklama" rows={5} {...f.field('description')} /><TextArea label="Kurallar" hint="Her satır ayrı bir paragraf olur." rows={5} {...f.field('rules')} />
+      <h2>Tarihler</h2><p>Bütün saatler Türkiye saatidir.</p><div className="grid">{DATES.map(([k, label]) => <Field key={k} label={label} type="datetime-local" value={toInput(f.values[k])} error={f.errors[k]} onChange={(ev) => f.setValues((v) => ({ ...v, [k]: fromInput(ev.target.value) }))} />)}</div>
+      <h2>Kontenjan</h2><div className="grid"><Field label="Programcı" type="number" min={0} {...f.field('programmerQuota')} /><Field label="Tasarımcı" type="number" min={0} {...f.field('designerQuota')} /></div>
+      <FormError>{f.failure}</FormError>{!locked && <button className="btn btn-main" disabled={f.busy}>{f.busy ? 'Kaydediliyor' : 'Etkinliği kaydet'}</button>}
+    </fieldset></form>
+  );
+}
+function Staff({ e }: { e: ManagedEvent }) {
+  const { data: me } = useMe();
+  const { data, error, isPending, refetch } = useQuery({ queryKey: ['event-roles', e.id], queryFn: () => get<RoleRow[]>(`/events/${e.id}/roles`) });
+  const [removing, setRemoving] = useState<RoleRow | null>(null);
+  const roles = ASSIGNABLE_ROLES.filter((r) => r !== 'organizer' || me?.isSystemAdmin);
+  const f = useForm({ email: '', role: 'instructor' }, assignRoleSchema, async (d) => { await api('POST', `/events/${e.id}/roles`, d); f.setValues((v) => ({ ...v, email: '' })); await refetch(); toast('Görev verildi'); });
+  if (isPending) return <Loading />;
+  if (error) return <Failure error={error} retry={refetch} />;
+  const locked = e.status === 'archived';
+  return (
+    <>
+      {!locked && <form className="panel" onSubmit={f.submit} noValidate><FormError>{f.failure}</FormError><div className="grid"><Field label="Kişinin e-postası" type="email" {...f.field('email')} /><Select label="Görev" {...f.field('role')}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select></div><button className="btn btn-main" disabled={f.busy}>Görev ver</button></form>}
+      {data.length ? <ul className="lines">{data.map((r) => <li key={r.id}><div><b>{r.fullName}</b><span>{r.email}</span></div><span>{ROLE_LABELS[r.role]}</span>{!locked && (r.role !== 'organizer' || me?.isSystemAdmin) && <button className="btn" onClick={() => setRemoving(r)}>Görevden al</button>}</li>)}</ul> : <Empty title="Henüz görevli yok" />}
+      {removing && <Confirm title="Görevden al" action="Görevden al" danger onClose={() => setRemoving(null)} onConfirm={async () => { await api('DELETE', `/events/${e.id}/roles/${removing.id}`); await refetch(); toast('Görev kaldırıldı'); }}><p>{removing.fullName} bu etkinlikteki {ROLE_LABELS[removing.role].toLocaleLowerCase('tr')} yetkisini hemen kaybeder.</p></Confirm>}
+    </>
+  );
+}
+function Log({ id }: { id: string }) {
+  const [page, setPage] = useState(1);
+  const q = useQuery({ queryKey: ['event-audit', id, page], queryFn: () => get<Page<AuditRow>>(`/events/${id}/audit?page=${page}`), placeholderData: (p) => p });
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Failure error={q.error} retry={q.refetch} />;
+  return <AuditTable data={q.data} onPage={setPage} />;
+}
