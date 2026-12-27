@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import { API_ROOT, loadEnvFile } from '../src/config';
@@ -25,7 +26,7 @@ async function main() {
   mkdirSync(reports, { recursive: true });
   const files = readdirSync(__dirname).filter((f) => f.endsWith('.test.js')).map((f) => join(__dirname, f));
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${join(reports, 'api-tests.xml')}`, ...files],
-    { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: url } });
+    { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: url, UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'gj-test-')) } });
   process.exit(r.status ?? 1);
 }
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });

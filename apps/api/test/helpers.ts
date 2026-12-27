@@ -2,6 +2,7 @@ import type { Role } from '@gj/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../src/app';
+import { InvitationWorker } from '../src/applications/invitation.worker';
 import { hashPassword } from '../src/common/crypto';
 import { readConfig } from '../src/config';
 import { DATABASE, type Database } from '../src/db/database';
@@ -27,8 +28,17 @@ export class Client {
     const set = res.headers.getSetCookie()[0];
     if (set) this.cookie = set.split(';')[0];
     const text = await res.text();
+    return { status: res.status, body: text && res.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text || null, headers: res.headers };
+  }
+  async upload(method: string, path: string, field: string, file: { data: Buffer; name: string; type?: string } | null, data?: unknown): Promise<Reply> {
+    const form = new FormData();
+    if (data !== undefined) form.append('data', JSON.stringify(data));
+    if (file) form.append(field, new Blob([new Uint8Array(file.data)], { type: file.type ?? 'application/pdf' }), file.name);
+    const res = await fetch(this.base + path, { method, headers: { origin: ORIGIN, cookie: this.cookie, 'x-csrf-token': this.csrf }, body: form });
+    const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null, headers: res.headers };
   }
+  raw(path: string) { return fetch(this.base + path, { headers: { cookie: this.cookie } }); }
   get(path: string) { return this.send('GET', path); }
   post(path: string, body?: unknown) { return this.send('POST', path, body); }
   async refreshCsrf() { this.csrf = (await this.get('/api/auth/me')).body.user?.csrfToken ?? ''; }
@@ -39,7 +49,7 @@ export class Client {
   }
 }
 
-export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
+export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
 
 export async function startApp(env: Record<string, string> = {}): Promise<TestApp> {
   const mails: Mail[] = [];
@@ -54,6 +64,7 @@ export async function startApp(env: Record<string, string> = {}): Promise<TestAp
   const t: TestApp = {
     app, db, base, mails, mail,
     sendMail: async () => { while (await worker.tick()); },
+    expireInvitations: () => app.get(InvitationWorker, { strict: false }).tick(),
     client: () => new Client(base),
     async user(o = {}) {
       const email = o.email ?? `${unique()}@example.com`;
