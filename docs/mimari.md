@@ -36,9 +36,19 @@
 - **Arşiv**: etkinlik ve teması tetikleyiciyle kilitlenir. Tema her etkinliğin kendi satırıdır.
 - **Aşama** saklanmaz, tarihlerden hesaplanır.
 
+- **Kontenjan**: kararlar etkinlik satırını kilitler (`SELECT ... FOR UPDATE`), sayımı sonra yapar. Tetikleyici aynı kuralı ikinci kez denetler.
+- **Seçim ön izlemesi**: listenin özeti (token) uygulama isteğiyle geri gelir. Arada puan değiştiyse liste uygulanmaz.
+- **Bağımsız puan**: organizatör kendi puanını vermeden diğerlerininkini görmez. Seçim ekranındaki toplam puan bunun dışındadır.
+- **Puan**: her kriter 0-1 arasına çevrilip ağırlıkla çarpılır, toplam 0-100 olur; organizatörlerin ortalamasına öncelik puanı eklenir. Hesap `application_scoreboard` görünümündedir.
+- **Dosyalar**: içerik denetlenir, rastgele adla web kökü dışında durur. Transkript yalnızca yetki kontrollü adresten ve indirme olarak verilir. Görseller yeniden kodlanır.
+- **GitHub**: adresten yalnızca kullanıcı adı alınır, istek sabit adrese gider. Yanıt gelmezse değerlendirme sürer.
+- **Hesap açılışı**: aday önce üniversite e-postasını doğrulayıp hesabını açar, sonra başvurur. Kabulde yeni hesap ve geçici şifre üretilmez; katılım onayıyla aynı hesaba katılımcı rolü verilir.
+
 ## Bilinen sınırlılıklar
 
+- PDF denetimi kural tabanlıdır (betik, ek dosya, çalıştırma komutu, şifre). Tam bir virüs tarayıcı değildir.
+- Dosyalar sunucu diskindedir; canlı ortamda kalıcı disk gerekir.
 - Genel istek sınırı sunucu belleğindedir; birden fazla sunucuda her biri ayrı sayar. Giriş sınırı veritabanındadır, bu sorunu yaşamaz.
 - Bir hesaba 15 dakikada 50 yanlış deneme yapılırsa gerçek sahibi de beklemek zorunda kalır; şifre sıfırlama açık kalır.
 - Zayıf şifre listesi kısadır, sızdırılmış şifre veritabanı kullanılmaz.
-- Öğrenci doğrulaması şimdilik yalnızca üniversite e-postasıyladır. OBS bağlantısı yoktur.
+- Öğrenci durumu üniversite e-postası ve organizatörün transkript onayıyla doğrulanır. OBS bağlantısı yoktur.

@@ -2,7 +2,7 @@
 
 Bu dosya `npm run docs:matrix` ile koddan üretilir, elle düzenlenmez.
 
-Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 7 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
+Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 28 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
 
 | Yöntem | Adres | Ziyaretçi | Rolsüz hesap | Sistem yöneticisi | Organizatör | Eğitmen | Yardımcı eğitmen | Jüri | Katılımcı | Başvuru sahibi |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -26,6 +26,11 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 | GET | `/api/admin/audit` |  |  | ✓ |  |  |  |  |  |  |
 | GET | `/api/admin/settings` |  |  | ✓ |  |  |  |  |  |  |
 | PUT | `/api/admin/settings` |  |  | ✓ |  |  |  |  |  |  |
+| GET | `/api/admin/faculties` |  |  | ✓ |  |  |  |  |  |  |
+| POST | `/api/admin/faculties` |  |  | ✓ |  |  |  |  |  |  |
+| POST | `/api/admin/departments` |  |  | ✓ |  |  |  |  |  |  |
+| PATCH | `/api/admin/faculties/:facultyId` |  |  | ✓ |  |  |  |  |  |  |
+| PATCH | `/api/admin/departments/:departmentId` |  |  | ✓ |  |  |  |  |  |  |
 | GET | `/api/admin/emails` |  |  | ✓ |  |  |  |  |  |  |
 | POST | `/api/admin/emails/:emailId/retry` |  |  | ✓ |  |  |  |  |  |  |
 | GET | `/api/public/events` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -39,6 +44,35 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 | POST | `/api/events/:eventId/roles` |  |  | ✓ | ✓ |  |  |  |  |  |
 | DELETE | `/api/events/:eventId/roles/:roleId` |  |  | ✓ | ✓ |  |  |  |  |  |
 | GET | `/api/events/:eventId/audit` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/theme` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/images/:slot` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/images/:slot` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/faqs` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/settings` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/application-fields` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/application-fields` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/criteria/:scope` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/criteria/:scope` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/emails` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/emails/:emailId/retry` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/my-applications` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/application-form` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/events/:eventId/my-application` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| PUT | `/api/events/:eventId/my-application` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| DELETE | `/api/events/:eventId/my-application` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/my-application/transcript` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/events/:eventId/my-invitation` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/applications` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/applications-export` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/applications/:applicationId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/applications/:applicationId/transcript` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/applications/:applicationId/github` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/applications/:applicationId/review` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/applications/:applicationId/verification` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/applications/:applicationId/decision` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/selection` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/selection` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/public/files/:fileId` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ## Matriste görünmeyen ek kurallar
 

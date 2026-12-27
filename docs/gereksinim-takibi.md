@@ -5,10 +5,10 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 | No | Konu | Durum | Not | Aşama |
 |---|---|---|---|---|
 | 01 | Kullanıcı ve yetki | bitti | 7 rol ve ziyaretçi, çoklu rol, etkinlik bazlı yetki, profil, hesap açma/kapatma, şifre değiştirme/sıfırlama | 1 |
-| 02 | Etkinlik ve tema | kısmen | Oluşturma, durumlar, kopyalama, tarihler, geri sayım, ön izleme var. Tema düzenleyici, görsel yükleme, görünürlük ayarları, SSS ve sponsor yönetimi yok | 2 |
-| 03 | Başvuru formu | bekliyor | Üniversite e-postası doğrulaması hazır | 2 |
-| 04 | Değerlendirme ve seçim | bekliyor | | 2 |
-| 05 | Kabul ve onay | bekliyor | Etkinleştirme bağlantısı ve e-posta kuyruğu hazır | 2 |
+| 02 | Etkinlik ve tema | kısmen | Tema düzenleyici, görseller, sayfa düzeni, görünürlük, SSS var. Sponsor yönetimi 17. maddeyle gelir | 5 |
+| 03 | Başvuru formu | bitti | Zorunlu alanlar, transkript, dinamik sorular, fakülte/bölüm yönetimi, süre içinde güncelleme, geri çekme, sonuç takibi | 2 |
+| 04 | Değerlendirme ve seçim | bitti | Filtre, GitHub özeti, bağımsız puan, özel not, kriter/ağırlık, öncelikler, asil/yedek, gerekçeli manuel karar, CSV. Portfolyo bağlantı olarak açılır | 2 |
+| 05 | Kabul ve onay | bitti | Davet, son tarih, süresi dolan davet, yedek çağırma, e-posta takibi. Hesap kabulde değil başvurudan önce açılır (gerekçe: mimari.md) | 2 |
 | 06 | Eğitim kampı | bekliyor | | 3 |
 | 07 | Ücret ve hakediş | bekliyor | | 3 |
 | 08 | Yoklama | bekliyor | | 3 |
@@ -23,11 +23,11 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 | 17 | Sponsor ve bütçe | bekliyor | | 5 |
 | 18 | Arşiv | kısmen | Kilitli kalıcı sayfa var; oyun, sonuç, medya, arama yok | 5 |
 | 19 | Panel ve istatistik | bekliyor | | 5 |
-| 20 | Yapılandırma | kısmen | Kontenjan, tarih ve e-posta uzantısı panelden ayarlanıyor; kalanı modülüyle gelir | 2-5 |
+| 20 | Yapılandırma | kısmen | Kontenjan, tarih, tema, form, kriter, öncelik, yedek sayısı, yanıt süresi panelden ayarlanıyor; kalanı modülüyle gelir | 3-5 |
 | 21 | Mimari ve veritabanı | kısmen | Yedekleme/geri yükleme yok | 6 |
 | 22 | Kimlik ve yetki | bitti | | 1 |
 | 23 | Web/API güvenliği | kısmen | Yeni modüllerle yeniden sınanacak; HTTPS canlıda doğrulanacak | 6 |
-| 24 | Dosya ve kişisel veri | bekliyor | Dosya yükleme henüz yok | 2 |
+| 24 | Dosya ve kişisel veri | kısmen | İçerik denetimi, kota, yetkili erişim, üst veri silme var. Oyun dosyaları ve veri saklama/silme politikası yok | 4, 6 |
 | 25 | UI/UX, performans, test | kısmen | Performans testi yok | 6 |
 | 26 | Kabul testleri | kısmen | Aşağıda | 2-5 |
 | 27 | Git, belge, canlı | kısmen | API belgesi, tehdit analizi, yedekleme belgesi ve canlı kurulum yok | 6 |
@@ -36,18 +36,18 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 
 | No | Senaryo | Durum |
 |---|---|---|
-| 01 | Mükerrer başvuru | bekliyor |
-| 02 | Son kontenjana eş zamanlı kabul | bekliyor |
-| 03 | Önceki ret tanınır | bekliyor |
-| 04 | E-posta hatasında kayıt korunur | kısmen: kuyruk testli, kabul akışı bekliyor |
+| 01 | Mükerrer başvuru | bitti |
+| 02 | Son kontenjana eş zamanlı kabul | bitti |
+| 03 | Önceki ret tanınır | bitti |
+| 04 | E-posta hatasında kayıt korunur | bitti |
 | 05 | Geçici kimlik bilgisi yeniden kullanılamaz | bitti |
-| 06 | Başkasının transkripti | bekliyor |
+| 06 | Başkasının transkripti | bitti |
 | 07 | Yetkisiz etkinlik | bitti |
 | 08-09 | Süresi dolmuş QR, mükerrer yoklama | bekliyor |
 | 10-13 | Takım dengesi, gizli tema, ayrılan üye, geç teslim | bekliyor |
 | 14-15 | Başka jürinin puanı, hatalı ağırlık | bekliyor |
 | 16-18 | Hakediş koruması, süre düzeltmesi, ücret gizliliği | bekliyor |
-| 19 | Zararlı dosya | bekliyor |
+| 19 | Zararlı dosya | bitti |
 | 20 | Yeni tema eskiyi etkilemez | bitti |
-| 21 | GitHub kesintisi | bekliyor |
+| 21 | GitHub kesintisi | bitti |
 | 22-24 | İptal belge, HTML5 izolasyonu, eş zamanlı oy | bekliyor |

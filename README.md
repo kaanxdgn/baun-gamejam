@@ -10,7 +10,7 @@ Gerekenler: Node.js 22.12 veya üstü, Docker Desktop (veya PostgreSQL 16).
 2. Paketleri kur: `npm install`
 3. `apps/api/.env.example` dosyasını aynı klasöre `.env` adıyla kopyala. `APP_SECRET` ve `SEED_PASSWORD` satırlarını doldur.
 4. Tabloları kur: `npm run db:migrate`
-5. Örnek veriyi ekle: `npm run db:seed`
+5. Örnek veriyi ekle: `npm run db:seed`. Baştan başlamak için `npm run db:reset` (bu bilgisayardaki bütün verileri siler)
 6. Bir uçbirimde `npm run dev:api`, ikincisinde `npm run dev:web` çalıştır.
 7. http://localhost:5173 adresini aç.
 
@@ -29,6 +29,8 @@ Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyas
 | yardimci@example.com | Yardımcı eğitmen |
 | juri@example.com, juri2@example.com | Jüri |
 | katilimci@example.com | Katılımcı |
+| ogrenci1@ogrenci.example.com | Başvurusu olmayan öğrenci; başvuru formu bununla denenir |
+| ogrenci2 ile ogrenci16 arası, @ogrenci.example.com | Kış etkinliğine başvurmuş öğrenciler |
 
 ## Komutlar
 
