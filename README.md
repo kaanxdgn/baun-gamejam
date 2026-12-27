@@ -31,6 +31,7 @@ Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyas
 | katilimci@example.com | Katılımcı |
 | ogrenci1@ogrenci.example.com | Başvurusu olmayan öğrenci; başvuru formu bununla denenir |
 | ogrenci2 ile ogrenci16 arası, @ogrenci.example.com | Kış etkinliğine başvurmuş öğrenciler |
+| kampci1 ile kampci23 arası, @ogrenci.example.com | Güz kampının katılımcıları |
 
 ## Komutlar
 

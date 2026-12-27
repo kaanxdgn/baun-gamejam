@@ -43,9 +43,15 @@
 - **Dosyalar**: içerik denetlenir, rastgele adla web kökü dışında durur. Transkript yalnızca yetki kontrollü adresten ve indirme olarak verilir. Görseller yeniden kodlanır.
 - **GitHub**: adresten yalnızca kullanıcı adı alınır, istek sabit adrese gider. Yanıt gelmezse değerlendirme sürer.
 - **Hesap açılışı**: aday önce üniversite e-postasını doğrulayıp hesabını açar, sonra başvurur. Kabulde yeni hesap ve geçici şifre üretilmez; katılım onayıyla aynı hesaba katılımcı rolü verilir.
+- **Eğitime atanma**: etkinlikte eğitmen olmak yetmez; materyal, yoklama ve yanıt için o eğitime atanmış olmak gerekir. Etkinlik görevi geri alınan kişinin eski ataması yetki vermez.
+- **Para**: tutarlar kuruş, süreler dakika olarak tam sayı saklanır; yuvarlama tek yerdedir (`amountKurus`).
+- **Onaylı hakediş**: saatlik ücret onay anında hakedişe kopyalanır. Tetikleyici, aynı işlemde düzeltme kaydı yazılmamışsa tutarın değişmesini engeller. Kişi kendi hakedişini onaylayamaz.
+- **QR yoklama**: kod rastgele ve kısa ömürlüdür, veritabanında yalnızca özeti durur, ekranda sürekli yenilenir. Bir oturuma bir kişi bir kez yazılır (benzersiz kısıt).
+- **Yoklama kapanışı**: arka plan işi, kaydı olmayanı "katılmadı" yazar ve devam sınırının altına düşeni uyarır. Oran `attendance_summary` görünümünde hesaplanır.
 
 ## Bilinen sınırlılıklar
 
+- QR kod, gerçekten sınıfta olmayan ama kodun canlı görüntüsünü alan birini ayırt edemez; kısa süre bunu zorlaştırır, tamamen önlemez.
 - PDF denetimi kural tabanlıdır (betik, ek dosya, çalıştırma komutu, şifre). Tam bir virüs tarayıcı değildir.
 - Dosyalar sunucu diskindedir; canlı ortamda kalıcı disk gerekir.
 - Genel istek sınırı sunucu belleğindedir; birden fazla sunucuda her biri ayrı sayar. Giriş sınırı veritabanındadır, bu sorunu yaşamaz.

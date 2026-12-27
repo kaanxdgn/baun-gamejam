@@ -2,7 +2,7 @@
 
 Bu dosya `npm run docs:matrix` ile koddan üretilir, elle düzenlenmez.
 
-Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 28 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
+Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 56 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
 
 | Yöntem | Adres | Ziyaretçi | Rolsüz hesap | Sistem yöneticisi | Organizatör | Eğitmen | Yardımcı eğitmen | Jüri | Katılımcı | Başvuru sahibi |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -73,6 +73,35 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 | GET | `/api/events/:eventId/selection` |  |  | ✓ | ✓ |  |  |  |  |  |
 | POST | `/api/events/:eventId/selection` |  |  | ✓ | ✓ |  |  |  |  |  |
 | GET | `/api/public/files/:fileId` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/trainings` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| POST | `/api/events/:eventId/trainings` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/trainings/:trainingId` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| PATCH | `/api/events/:eventId/trainings/:trainingId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/trainings/:trainingId/cancel` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/trainings/:trainingId/materials` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| DELETE | `/api/events/:eventId/trainings/:trainingId/materials/:materialId` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| GET | `/api/events/:eventId/trainings/:trainingId/materials/:materialId/file` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| POST | `/api/events/:eventId/trainings/:trainingId/questions` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/trainings/:trainingId/questions/:questionId/answers` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| DELETE | `/api/events/:eventId/trainings/:trainingId/questions/:questionId` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| PUT | `/api/events/:eventId/trainings/:trainingId/rating` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/trainings/:trainingId/sessions` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| GET | `/api/events/:eventId/attendance` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/attendance-export` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/my-attendance` |  |  |  |  |  |  |  | ✓ |  |
+| GET | `/api/events/:eventId/sessions/:sessionId` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| POST | `/api/events/:eventId/sessions/:sessionId/qr` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| PUT | `/api/events/:eventId/sessions/:sessionId/records/:userId` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| POST | `/api/attendance/check-in` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/fees` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/fees-export` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/fee-rates` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/fee-rates/:rateId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/my-earnings` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| PUT | `/api/events/:eventId/earnings/:earningId/actual` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| POST | `/api/events/:eventId/earnings/:earningId/approve` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/earnings/:earningId/payment` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/earnings/:earningId/adjust` |  |  | ✓ | ✓ |  |  |  |  |  |
 
 ## Matriste görünmeyen ek kurallar
 

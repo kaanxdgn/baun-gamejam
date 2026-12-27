@@ -466,6 +466,7 @@ erDiagram
     timestamptz late_after
     timestamptz closes_at
     uuid created_by
+    timestamptz processed_at
   }
   attendance_qr_tokens {
     uuid id PK

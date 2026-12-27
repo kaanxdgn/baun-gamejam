@@ -9,9 +9,9 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 | 03 | Başvuru formu | bitti | Zorunlu alanlar, transkript, dinamik sorular, fakülte/bölüm yönetimi, süre içinde güncelleme, geri çekme, sonuç takibi | 2 |
 | 04 | Değerlendirme ve seçim | bitti | Filtre, GitHub özeti, bağımsız puan, özel not, kriter/ağırlık, öncelikler, asil/yedek, gerekçeli manuel karar, CSV. Portfolyo bağlantı olarak açılır | 2 |
 | 05 | Kabul ve onay | bitti | Davet, son tarih, süresi dolan davet, yedek çağırma, e-posta takibi. Hesap kabulde değil başvurudan önce açılır (gerekçe: mimari.md) | 2 |
-| 06 | Eğitim kampı | bekliyor | | 3 |
-| 07 | Ücret ve hakediş | bekliyor | | 3 |
-| 08 | Yoklama | bekliyor | | 3 |
+| 06 | Eğitim kampı | bitti | Takvim, çoklu eğitmen, çakışma denetimi, değişiklik e-postası, materyal, soru-cevap, değerlendirme. Uygulama içi bildirim 14. maddeyle gelir | 3 |
+| 07 | Ücret ve hakediş | bitti | Kişi ve eğitim bazlı ücret, süre bildirimi/onayı, ödeme durumları, gerekçeli düzeltme, CSV | 3 |
+| 08 | Yoklama | bitti | Elle ve yenilenen QR ile yoklama, geç/mazeretli, devam oranı, uyarı, değişiklik geçmişi | 3 |
 | 09 | Yaratıcı girdiler | bekliyor | | 4 |
 | 10 | Takım oluşturma | bekliyor | | 4 |
 | 11 | Game Jam süreci | bekliyor | | 4 |
@@ -23,7 +23,7 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 | 17 | Sponsor ve bütçe | bekliyor | | 5 |
 | 18 | Arşiv | kısmen | Kilitli kalıcı sayfa var; oyun, sonuç, medya, arama yok | 5 |
 | 19 | Panel ve istatistik | bekliyor | | 5 |
-| 20 | Yapılandırma | kısmen | Kontenjan, tarih, tema, form, kriter, öncelik, yedek sayısı, yanıt süresi panelden ayarlanıyor; kalanı modülüyle gelir | 3-5 |
+| 20 | Yapılandırma | kısmen | Kontenjan, tarih, tema, form, kriter, öncelik, yedek sayısı, yanıt süresi, ücret, devam eşiği panelden ayarlanıyor; kalanı modülüyle gelir | 4-5 |
 | 21 | Mimari ve veritabanı | kısmen | Yedekleme/geri yükleme yok | 6 |
 | 22 | Kimlik ve yetki | bitti | | 1 |
 | 23 | Web/API güvenliği | kısmen | Yeni modüllerle yeniden sınanacak; HTTPS canlıda doğrulanacak | 6 |
@@ -43,10 +43,10 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 | 05 | Geçici kimlik bilgisi yeniden kullanılamaz | bitti |
 | 06 | Başkasının transkripti | bitti |
 | 07 | Yetkisiz etkinlik | bitti |
-| 08-09 | Süresi dolmuş QR, mükerrer yoklama | bekliyor |
+| 08-09 | Süresi dolmuş QR, mükerrer yoklama | bitti |
 | 10-13 | Takım dengesi, gizli tema, ayrılan üye, geç teslim | bekliyor |
 | 14-15 | Başka jürinin puanı, hatalı ağırlık | bekliyor |
-| 16-18 | Hakediş koruması, süre düzeltmesi, ücret gizliliği | bekliyor |
+| 16-18 | Hakediş koruması, süre düzeltmesi, ücret gizliliği | bitti |
 | 19 | Zararlı dosya | bitti |
 | 20 | Yeni tema eskiyi etkilemez | bitti |
 | 21 | GitHub kesintisi | bitti |
