@@ -1,6 +1,9 @@
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useId, useState } from 'react';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { ApiError, errorText } from '../lib/api';
+
+/** Metin alanlarını save içinde sayıya çeviren formlar için; denetimi sunucu yapar. */
+export const anyShape = z.looseObject({});
 
 /** Tarayıcıda sunucuyla aynı şemayla doğrular; sunucunun alan hatalarını da ilgili alana yerleştirir. */
 export function useForm<V extends Record<string, unknown>>(initial: V, schema: z.ZodType, save: (data: never) => Promise<unknown>) {
@@ -17,7 +20,7 @@ export function useForm<V extends Record<string, unknown>>(initial: V, schema: z
     const parsed = schema.safeParse(values);
     if (!parsed.success) {
       const next: Record<string, string> = {};
-      for (const i of parsed.error.issues) next[String(i.path[0] ?? '_')] ??= i.message;
+      for (const i of parsed.error.issues) { next[String(i.path[0] ?? '_')] ??= i.message; next[i.path.join('.')] ??= i.message; }
       setErrors(next);
       return focusFirst(form);
     }
@@ -25,7 +28,7 @@ export function useForm<V extends Record<string, unknown>>(initial: V, schema: z
     setBusy(true);
     try { await save(parsed.data as never); }
     catch (err) {
-      if (err instanceof ApiError && Object.keys(err.fields).length) { setErrors(Object.fromEntries(Object.entries(err.fields).map(([k, v]) => [k.split('.')[0], v]))); focusFirst(form); }
+      if (err instanceof ApiError && Object.keys(err.fields).length) { setErrors(Object.fromEntries(Object.entries(err.fields).flatMap(([k, v]) => [[k.split('.')[0], v], [k, v]]))); focusFirst(form); }
       setFailure(errorText(err));
     } finally { setBusy(false); }
   }
@@ -66,6 +69,10 @@ export function Select({ label, hint, error, children, ...input }: FieldProps & 
       <Note id={`${id}-n`} hint={hint} error={error} />
     </div>
   );
+}
+export function Check({ label, hint, error, ...input }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return <div className="field check"><input id={id} type="checkbox" aria-invalid={!!error} aria-describedby={`${id}-n`} {...input} /><label htmlFor={id}>{label}</label>{(hint || error) && <Note id={`${id}-n`} hint={hint} error={error} />}</div>;
 }
 const Note = ({ id, hint, error }: { id: string; hint?: string; error?: string }) => <p id={id} className={error ? 'note note-error' : 'note'}>{error ?? hint}</p>;
 export const FormError = ({ children }: { children: string }) => (children ? <p role="alert" className="banner banner-error">{children}</p> : null);

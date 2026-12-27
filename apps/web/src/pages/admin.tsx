@@ -1,4 +1,4 @@
-import { appSettingsSchema, type AuditRow, createUserSchema, type EmailRow, type Page, type UserRow } from '@gj/shared';
+import { appSettingsSchema, type AuditRow, createUserSchema, type Faculty, facultySchema, type Page, type UserRow } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -7,12 +7,13 @@ import { formatDateTime } from '../lib/format';
 import { Field, FormError, Select, TextArea, useForm } from '../ui/form';
 import { Confirm, Empty, Failure, Loading, Pager, toast } from '../ui/parts';
 import { AuditTable } from './audit-table';
+import { Emails } from './emails';
 
-const TABS = [['kullanicilar', 'Kullanıcılar'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları'], ['ayarlar', 'Ayarlar']] as const;
+const TABS = [['kullanicilar', 'Kullanıcılar'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları'], ['fakulteler', 'Fakülte ve bölümler'], ['ayarlar', 'Ayarlar']] as const;
 export function Admin() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('bolum') ?? 'kullanicilar';
-  return <div className="wrap"><h1>Yönetim</h1><nav className="tabs" aria-label="Yönetim bölümleri">{TABS.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</nav>{tab === 'epostalar' ? <Emails /> : tab === 'kayitlar' ? <Audit /> : tab === 'ayarlar' ? <Settings /> : <Users />}</div>;
+  return <div className="wrap"><h1>Yönetim</h1><nav className="tabs" aria-label="Yönetim bölümleri">{TABS.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</nav>{tab === 'epostalar' ? <Emails base="/admin" /> : tab === 'kayitlar' ? <Audit /> : tab === 'fakulteler' ? <Faculties /> : tab === 'ayarlar' ? <Settings /> : <Users />}</div>;
 }
 const USER_STATUS = { active: 'Etkin', pending: 'Etkinleştirme bekliyor', disabled: 'Kapalı' };
 type Action = { user: UserRow; kind: 'disable' | 'enable' | 'sessions' | 'admin' | 'unadmin' };
@@ -53,17 +54,6 @@ function CreateUser({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const f = useForm({ fullName: '', email: '' }, createUserSchema, async (d) => { await api('POST', '/admin/users', d); toast('Hesap açıldı, etkinleştirme e-postası sıraya alındı'); onDone(); onClose(); });
   return <form className="panel" onSubmit={f.submit} noValidate><p>Kişi, e-postasına gelen bağlantıdan kendi şifresini belirler.</p><FormError>{f.failure}</FormError><div className="grid"><Field label="Ad soyad" {...f.field('fullName')} /><Field label="E-posta" type="email" {...f.field('email')} /></div><div className="row"><button className="btn btn-main" disabled={f.busy}>Hesap aç</button><button type="button" className="btn" onClick={onClose}>Vazgeç</button></div></form>;
 }
-const EMAIL_STATUS = { queued: 'Sırada', sending: 'Gönderiliyor', sent: 'Gönderildi', failed: 'Gönderilemedi' };
-const EMAIL_KIND: Record<string, string> = { account_activation: 'Hesap etkinleştirme', password_reset: 'Şifre sıfırlama', account_exists: 'Hesap zaten var' };
-function Emails() {
-  const [page, setPage] = useState(1);
-  const q = useQuery({ queryKey: ['emails', page], queryFn: () => get<Page<EmailRow>>(`/admin/emails?page=${page}`), placeholderData: (p) => p });
-  const retry = async (id: string) => { try { await api('POST', `/admin/emails/${id}/retry`); await q.refetch(); toast('E-posta yeniden sıraya alındı'); } catch (e) { toast(errorText(e), true); } };
-  if (q.isPending) return <Loading />;
-  if (q.error) return <Failure error={q.error} retry={q.refetch} />;
-  if (!q.data.items.length) return <Empty title="Henüz e-posta gönderilmedi" />;
-  return <><div className="table-wrap"><table><thead><tr><th>Alıcı</th><th>Tür</th><th>Durum</th><th>Deneme</th><th>Zaman</th><th><span className="sr">İşlem</span></th></tr></thead><tbody>{q.data.items.map((m) => <tr key={m.id}><td>{m.toEmail}</td><td>{EMAIL_KIND[m.templateKey] ?? m.templateKey}</td><td>{EMAIL_STATUS[m.status]}{m.lastError && <small>{m.lastError}</small>}</td><td>{m.attempts}</td><td>{formatDateTime(m.sentAt ?? m.createdAt)}</td><td>{(m.status === 'failed' || (m.status === 'queued' && m.attempts > 0)) && <button className="btn" onClick={() => retry(m.id)}>Yeniden dene</button>}</td></tr>)}</tbody></table></div><Pager {...q.data} onPage={setPage} /></>;
-}
 function Audit() {
   const [page, setPage] = useState(1);
   const q = useQuery({ queryKey: ['audit', page], queryFn: () => get<Page<AuditRow>>(`/admin/audit?page=${page}`), placeholderData: (p) => p });
@@ -81,4 +71,21 @@ function SettingsForm({ domains }: { domains: string[] }) {
   const [text, setText] = useState(domains.join('\n'));
   const f = useForm({ studentEmailDomains: domains }, appSettingsSchema, async (d) => { await api('PUT', '/admin/settings', d); toast('Ayarlar kaydedildi'); });
   return <form className="narrow-form" onSubmit={f.submit} noValidate><FormError>{f.failure}</FormError><TextArea label="Öğrenci e-posta uzantıları" hint="Her satıra bir uzantı yaz. Yalnızca bu uzantılarla hesap açılabilir." error={f.errors.studentEmailDomains} value={text} onChange={(e) => { setText(e.target.value); f.setValues({ studentEmailDomains: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean) }); }} /><button className="btn btn-main" disabled={f.busy}>Ayarları kaydet</button></form>;
+}
+
+function Faculties() {
+  const q = useQuery({ queryKey: ['faculties'], queryFn: () => get<Faculty[]>('/admin/faculties') });
+  const run = async (fn: () => Promise<unknown>, text: string) => { try { await fn(); await q.refetch(); toast(text); } catch (e) { toast(errorText(e), true); } };
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Failure error={q.error} retry={q.refetch} />;
+  const toggle = (path: string, isActive: boolean) => run(() => api('PATCH', path, { isActive }), isActive ? 'Listeye eklendi' : 'Listeden kaldırıldı');
+  return <><p>Listeden kaldırılan birim yeni başvurularda görünmez, eski başvurularda korunur.</p><AddUnit label="Yeni fakülte veya yüksekokul" onAdd={(name) => run(() => api('POST', '/admin/faculties', { name }), 'Fakülte eklendi')} />
+    {q.data.map((f) => <details key={f.id} className="unit"><summary>{f.name}{!f.isActive && ' (listede değil)'}</summary>
+      <ul className="lines">{f.departments.map((d) => <li key={d.id}><span>{d.name}{!d.isActive && ' (listede değil)'}</span><button className="btn" onClick={() => toggle(`/admin/departments/${d.id}`, !d.isActive)}>{d.isActive ? 'Listeden kaldır' : 'Listeye ekle'}</button></li>)}</ul>
+      <AddUnit label="Yeni bölüm" onAdd={(name) => run(() => api('POST', '/admin/departments', { facultyId: f.id, name }), 'Bölüm eklendi')} />
+      <button className="btn" onClick={() => toggle(`/admin/faculties/${f.id}`, !f.isActive)}>{f.isActive ? 'Fakülteyi listeden kaldır' : 'Fakülteyi listeye ekle'}</button></details>)}</>;
+}
+function AddUnit({ label, onAdd }: { label: string; onAdd: (name: string) => Promise<void> }) {
+  const f = useForm({ name: '' }, facultySchema, async (d: { name: string }) => { await onAdd(d.name); f.setValues({ name: '' }); });
+  return <form className="inline-form" onSubmit={f.submit} noValidate><Field label={label} {...f.field('name')} /><button className="btn" disabled={f.busy}>Ekle</button></form>;
 }

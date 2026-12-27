@@ -1,7 +1,7 @@
 import { eventPhase, type PublicEvent, ROLE_LABELS, type Role } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { get } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Failure, Loading } from '../ui/parts';
@@ -22,7 +22,7 @@ export function EventPublic() {
         <dt>Başvuru</dt><dd>{formatDateTime(e.applicationStartsAt)} ile {formatDateTime(e.applicationEndsAt)} arası</dd>
         <dt>Eğitim kampı</dt><dd>{formatDateTime(e.trainingStartsAt)} ile {formatDateTime(e.trainingEndsAt)} arası</dd>
         <dt>Game Jam</dt><dd>{formatDateTime(e.jamStartsAt)} ile {formatDateTime(e.jamEndsAt)} arası</dd>
-        <dt>Kontenjan</dt><dd>{e.programmerQuota} programcı, {e.designerQuota} tasarımcı</dd>
+        {e.programmerQuota !== null && <><dt>Kontenjan</dt><dd>{e.programmerQuota} programcı, {e.designerQuota} tasarımcı</dd></>}
         <dt>Yer</dt><dd>{e.location}</dd>
       </dl></Block>
     ),
@@ -34,7 +34,7 @@ export function EventPublic() {
   return (
     <article className="event" style={themeVars(e)}>
       {e.status === 'draft' && <p className="preview">Bu bir ön izleme. Etkinlik yayınlanana kadar yalnızca organizatörler görür.</p>}
-      <header className="lead"><div className="lead-in"><h1>{e.name} {e.year}</h1><p className="lead-text">{e.tagline}</p><EventTrack event={e} /></div></header>
+      <header className="lead"><div className="lead-in">{e.theme.logoUrl && <img className="lead-logo" src={e.theme.logoUrl} alt="" />}<h1>{e.name} {e.year}</h1><p className="lead-text">{e.tagline}</p><EventTrack event={e} />{e.status === 'published' && eventPhase(e) === 'application' && <Link className="btn btn-event" to={`/etkinlik/${e.slug}/basvuru`}>Başvur</Link>}</div></header>
       <div className="event-body">
         {e.theme.layout.map((k) => blocks[k]?.())}
         {(e.contactEmail || e.contactPhone) && <Block title="İletişim"><p>{e.contactEmail && <a href={`mailto:${e.contactEmail}`}>{e.contactEmail}</a>} {e.contactPhone}</p></Block>}

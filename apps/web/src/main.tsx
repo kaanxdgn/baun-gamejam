@@ -1,5 +1,7 @@
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/bitter';
+import '@fontsource-variable/unbounded';
 import './styles.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type ComponentType, lazy, StrictMode } from 'react';
@@ -28,6 +30,7 @@ const router = createBrowserRouter([{
     { path: '/giris', element: page(auth, 'Login') }, { path: '/kayit', element: page(auth, 'Register') }, { path: '/sifremi-unuttum', element: page(auth, 'Forgot') },
     { path: '/hesap-etkinlestir', element: page(auth, 'Activate') }, { path: '/sifre-yenile', element: page(auth, 'ResetPassword') },
     { element: <RequireUser />, children: [
+      { path: '/etkinlik/:slug/basvuru', element: page(() => import('./pages/apply'), 'Apply') },
       { path: '/panel', element: page(events, 'MyEvents') }, { path: '/panel/etkinlik/:eventId', element: page(events, 'ManageEvent') },
       { path: '/profil', element: page(() => import('./pages/profile'), 'Profile') }, { path: '/sifre-degistir', element: page(auth, 'ChangePasswordPage') },
     ] },

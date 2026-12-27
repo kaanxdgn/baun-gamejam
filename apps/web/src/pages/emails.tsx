@@ -1,0 +1,18 @@
+import type { EmailRow, Page } from '@gj/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api, errorText, get } from '../lib/api';
+import { formatDateTime } from '../lib/format';
+import { Empty, Failure, Loading, Pager, toast } from '../ui/parts';
+
+export const EMAIL_STATUS = { queued: 'Sırada', sending: 'Gönderiliyor', sent: 'Gönderildi', failed: 'Gönderilemedi' };
+export const EMAIL_KIND: Record<string, string> = { account_activation: 'Hesap etkinleştirme', password_reset: 'Şifre sıfırlama', account_exists: 'Hesap zaten var', application_received: 'Başvuru alındı', application_accepted: 'Kabul', application_waitlisted: 'Yedek liste', application_rejected: 'Ret', invitation_expired: 'Davet süresi doldu' };
+export function Emails({ base }: { base: string }) {
+  const [page, setPage] = useState(1);
+  const q = useQuery({ queryKey: ['emails', base, page], queryFn: () => get<Page<EmailRow>>(`${base}/emails?page=${page}`), placeholderData: (p) => p });
+  const retry = async (id: string) => { try { await api('POST', `${base}/emails/${id}/retry`); await q.refetch(); toast('E-posta yeniden sıraya alındı'); } catch (e) { toast(errorText(e), true); } };
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Failure error={q.error} retry={q.refetch} />;
+  if (!q.data.items.length) return <Empty title="Henüz e-posta gönderilmedi" />;
+  return <><div className="table-wrap"><table><thead><tr><th>Alıcı</th><th>Tür</th><th>Durum</th><th>Deneme</th><th>Zaman</th><th><span className="sr">İşlem</span></th></tr></thead><tbody>{q.data.items.map((m) => <tr key={m.id}><td>{m.toEmail}</td><td>{EMAIL_KIND[m.templateKey] ?? m.templateKey}</td><td>{EMAIL_STATUS[m.status]}{m.lastError && <small>{m.lastError}</small>}</td><td>{m.attempts}</td><td>{formatDateTime(m.sentAt ?? m.createdAt)}</td><td>{(m.status === 'failed' || (m.status === 'queued' && m.attempts > 0)) && <button className="btn" onClick={() => retry(m.id)}>Yeniden dene</button>}</td></tr>)}</tbody></table></div><Pager {...q.data} onPage={setPage} /></>;
+}

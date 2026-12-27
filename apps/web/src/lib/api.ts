@@ -10,12 +10,13 @@ export const queryClient = new QueryClient({
 
 export async function api<T = void>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const me = queryClient.getQueryData<Me | null>(['me']);
+  const form = body instanceof FormData;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method, credentials: 'same-origin',
-      headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(me && { 'x-csrf-token': me.csrfToken }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(body !== undefined && !form && { 'content-type': 'application/json' }), ...(me && { 'x-csrf-token': me.csrfToken }) },
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });
   } catch { throw new ApiError(0, 'network', 'Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.'); }
   const text = await res.text();

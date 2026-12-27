@@ -1,4 +1,4 @@
-import { eventPhase, type EventSummary, PHASE_LABELS } from '@gj/shared';
+import { eventPhase, type EventSummary, FONTS, PHASE_LABELS } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
@@ -9,6 +9,8 @@ import { EventTrack } from '../ui/track';
 
 export const themeVars = (e: EventSummary) => ({
   '--e-primary': e.theme.colorPrimary, '--e-on-primary': readableOn(e.theme.colorPrimary), '--e-accent': e.theme.colorAccent, '--e-on-accent': readableOn(e.theme.colorAccent),
+  '--e-head': `'${FONTS[e.theme.fontHeading as keyof typeof FONTS]} Variable'`, '--e-body': `'${FONTS[e.theme.fontBody as keyof typeof FONTS]} Variable'`,
+  '--e-cover': e.theme.coverUrl ? `linear-gradient(color-mix(in srgb, ${e.theme.colorPrimary} 82%, transparent), color-mix(in srgb, ${e.theme.colorPrimary} 82%, transparent)), url(${e.theme.coverUrl})` : 'none', '--e-bg': e.theme.backgroundUrl ? `url(${e.theme.backgroundUrl})` : 'none',
   '--e-surface': e.theme.colorSurface, '--e-text': e.theme.colorText,
 }) as CSSProperties;
 
@@ -26,6 +28,7 @@ export function Home() {
       {lead && (
         <section className="lead" style={themeVars(lead)}>
           <div className="lead-in">
+            {lead.theme.logoUrl && <img className="lead-logo" src={lead.theme.logoUrl} alt="" />}
             <h1>{lead.name} {lead.year}</h1>
             <p className="lead-text">{lead.tagline}</p>
             <EventTrack event={lead} />
