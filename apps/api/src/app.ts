@@ -101,7 +101,7 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
   // Üretimde arayüz de buradan sunulur: tek adres, dolayısıyla CORS gerekmez.
   const web = resolve(API_ROOT, '../web/dist');
   if (existsSync(web)) {
-    app.use(express.static(web, { index: false, setHeaders: (res, path) => { if (path.includes(`${web}/assets`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
+    app.use(express.static(web, { index: false, setHeaders: (res, path) => { if (path.startsWith(join(web, 'assets'))) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
     app.use((req: AppRequest, res: Response, next: NextFunction) => {
       if (req.method !== 'GET' || req.path.startsWith('/api') || /\.\w+$/.test(req.path)) return next();
       res.setHeader('Cache-Control', 'no-cache');

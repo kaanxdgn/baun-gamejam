@@ -50,8 +50,8 @@ export async function seed(url: string, password: string) {
         days: [-40, -20, -14, -2, 4, 5, 7, 9], programmers: 16, designers: 8, colors: ['#0b6e4f', '#f2c14e', '#f6fbf4', '#10291f'],
       });
       const done = await event(trx, ids.yonetici, {
-        slug: `bahar-game-jam-${year - 1}`, name: 'Bahar Game Jam', year: year - 1, tagline: 'Sekiz takım, sekiz oyun',
-        description: 'İlk kez düzenlenen bahar etkinliği. Eğitim kampının ardından sekiz takım 48 saatte birer oyun tamamladı.',
+        slug: `ilk-adim-game-jam-${year - 1}`, name: 'İlk Adım Game Jam', year: year - 1, tagline: 'Sekiz takım, sekiz oyun',
+        description: 'Platformdaki ilk etkinlik. Eğitim kampının ardından sekiz takım 48 saatte birer oyun tamamladı.',
         days: [-420, -400, -395, -385, -380, -379, -377, -375], programmers: 16, designers: 8, colors: ['#b3261e', '#2fc4b2', '#fff8f6', '#33100d'],
       });
 

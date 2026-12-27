@@ -1,0 +1,48 @@
+# BAÜN Oyun Geliştirme Kampı ve Game Jam Yönetim Platformu
+
+React, NestJS ve PostgreSQL ile yazılan dönem projesi. Hangi maddenin bittiği [gereksinim takibinde](docs/gereksinim-takibi.md) yazar.
+
+## Kurulum
+
+Gerekenler: Node.js 22.12 veya üstü, Docker Desktop (veya PostgreSQL 16).
+
+1. Veritabanını aç: `docker compose up -d`
+2. Paketleri kur: `npm install`
+3. `apps/api/.env.example` dosyasını aynı klasöre `.env` adıyla kopyala. `APP_SECRET` ve `SEED_PASSWORD` satırlarını doldur.
+4. Tabloları kur: `npm run db:migrate`
+5. Örnek veriyi ekle: `npm run db:seed`
+6. Bir uçbirimde `npm run dev:api`, ikincisinde `npm run dev:web` çalıştır.
+7. http://localhost:5173 adresini aç.
+
+Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyası olarak yazılır.
+
+## Demo hesapları
+
+Şifre hepsinde `.env` içindeki `SEED_PASSWORD` değeridir. Kişiler uydurmadır.
+
+| Hesap | Görev |
+|---|---|
+| yonetici@example.com | Sistem yöneticisi |
+| organizator@example.com | Kış ve İlk Adım etkinliklerinde organizatör |
+| organizator2@example.com | Güz ve İlk Adım'da organizatör, Kış'ta jüri |
+| egitmen@example.com, egitmen2@example.com | Eğitmen |
+| yardimci@example.com | Yardımcı eğitmen |
+| juri@example.com, juri2@example.com | Jüri |
+| katilimci@example.com | Katılımcı |
+
+## Komutlar
+
+| Komut | İşi |
+|---|---|
+| `npm test` | API testleri. `TEST_DATABASE_URL` veritabanını siler ve yeniden kurar |
+| `npm run test:e2e` | Tarayıcı testleri. İlk seferde `npx playwright install chromium` gerekir |
+| `npm run typecheck` | Tip kontrolü |
+| `npm run docs:matrix`, `npm run docs:er` | Yetki matrisini ve ER diyagramını koddan üretir |
+| `npm run db:types` | Migrasyondan sonra veritabanı tiplerini yeniler |
+| `npm audit` | Bağımlılık açığı kontrolü |
+
+Test raporları `reports/` klasörüne yazılır.
+
+## Belgeler
+
+[Mimari ve teknoloji gerekçeleri](docs/mimari.md), [ER diyagramı](docs/er-diyagrami.md), [Yetki matrisi](docs/yetki-matrisi.md), [Gereksinim takibi](docs/gereksinim-takibi.md)

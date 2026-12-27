@@ -6,6 +6,6 @@ services:
       POSTGRES_PASSWORD: gamejam
       POSTGRES_DB: gamejam_dev
     ports: ["127.0.0.1:5432:5432"]
-    volumes: ["dbdata:/var/lib/postgresql/data"]
+    volumes: ["dbdata:/var/lib/postgresql/data", "./docs/docker-init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
 volumes:
   dbdata:

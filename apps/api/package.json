@@ -9,6 +9,7 @@
     "db:migrate": "node dist/src/db/migrate.js",
     "db:seed": "node dist/src/db/seed.js",
     "db:types": "kysely-codegen --dialect postgres --out-file src/db/types.ts --env-file .env",
+    "docs:er": "node dist/src/tools/er-diagram.js",
     "docs:matrix": "node dist/src/tools/permission-matrix.js",
     "test": "tsc -p . && node dist/test/run.js"
   },
