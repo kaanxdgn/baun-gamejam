@@ -212,6 +212,7 @@ erDiagram
     timestamptz dispatched_at
     uuid created_by
     timestamptz created_at
+    bool send_email
   }
   notifications {
     uuid id PK
@@ -721,7 +722,7 @@ erDiagram
   events ||--o{ budget_categories : "event_id"
   budget_categories ||--o{ budget_entries : "event_id, category_id"
   events ||--o{ budget_entries : "event_id"
-  sponsors ||--o{ budget_entries : "sponsor_id"
+  sponsors ||--o{ budget_entries : "event_id, sponsor_id"
   users ||--o{ budget_entries : "created_by"
   events ||--o{ catering_plans : "event_id"
   events ||--o{ certificate_templates : "event_id"
@@ -772,6 +773,9 @@ erDiagram
     bool is_public
     media_status status
     timestamptz created_at
+    int4 width
+    int4 height
+    text moderation_reason
   }
   media_tags {
     uuid id PK
@@ -809,6 +813,7 @@ erDiagram
     text body
     jsonb conditions
     jsonb design
+    timestamptz auto_issued_at
   }
   certificates {
     uuid id PK

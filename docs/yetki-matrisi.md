@@ -2,7 +2,7 @@
 
 Bu dosya `npm run docs:matrix` ile koddan üretilir, elle düzenlenmez.
 
-Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 101 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
+Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 156 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
 
 | Yöntem | Adres | Ziyaretçi | Rolsüz hesap | Sistem yöneticisi | Organizatör | Eğitmen | Yardımcı eğitmen | Jüri | Katılımcı | Başvuru sahibi |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -34,6 +34,7 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 | GET | `/api/admin/emails` |  |  | ✓ |  |  |  |  |  |  |
 | POST | `/api/admin/emails/:emailId/retry` |  |  | ✓ |  |  |  |  |  |  |
 | GET | `/api/public/events` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/archive` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GET | `/api/public/events/:slug` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GET | `/api/events` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | POST | `/api/events` |  |  | ✓ |  |  |  |  |  |  |
@@ -154,6 +155,77 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 | PUT | `/api/events/:eventId/awards` |  |  | ✓ | ✓ |  |  |  |  |  |
 | POST | `/api/events/:eventId/results` |  |  | ✓ | ✓ |  |  |  |  |  |
 | POST | `/api/events/:eventId/results/finalize` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/notifications` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/notifications/unread` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/notifications/read` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/announcements` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/events/:eventId/announcements` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/announcements/:announcementId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/announcements/:announcementId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/email-templates` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/email-templates/:key` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/email-templates/:key` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/admin/email-templates` |  |  | ✓ |  |  |  |  |  |  |
+| PUT | `/api/admin/email-templates/:key` |  |  | ✓ |  |  |  |  |  |  |
+| DELETE | `/api/admin/email-templates/:key` |  |  | ✓ |  |  |  |  |  |  |
+| GET | `/api/public/events/:slug/media` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/media/:postId` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/media/:postId/file` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/media/:postId/thumb` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/media/:postId/report` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/events/:eventId/media` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| GET | `/api/events/:eventId/media-tags` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| PUT | `/api/events/:eventId/media/:postId` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| DELETE | `/api/events/:eventId/media/:postId` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| PUT | `/api/events/:eventId/media/:postId/like` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| DELETE | `/api/events/:eventId/media/:postId/like` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| DELETE | `/api/events/:eventId/media/:postId/my-tag` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| POST | `/api/events/:eventId/media/:postId/comments` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| DELETE | `/api/events/:eventId/media-comments/:commentId` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| GET | `/api/events/:eventId/media-reports` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/media/:postId/moderate` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/albums` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/albums/:albumId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/public/certificates/:serial` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/my-certificates` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/my-certificates/:certificateId/pdf` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/certificates` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/certificates` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/certificates/one` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/certificates/:certificateId/revoke` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/certificates/:certificateId/pdf` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/certificate-templates` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/certificate-templates/:kind` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/certificate-templates/:kind/preview` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/sponsors` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/sponsors` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/sponsors/:sponsorId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/sponsors/:sponsorId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/sponsors/:sponsorId/logo` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/budget` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/budget-categories` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/budget-categories/:categoryId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/budget-categories/:categoryId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/budget-entries` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/budget-entries/:entryId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/budget-entries/:entryId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/resources` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/resources/workspaces` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/resources/workspaces/:id` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/resources/equipment` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/resources/equipment/:id` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/resources/equipment/:id/allocate` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/resources/equipment/:id/return` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/resources/catering` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/resources/catering/:id` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/resources/organizer-tasks` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/resources/organizer-tasks/:id` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/resources/:kind/:id` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/report-faculties` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/reports/:group` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/reports/:group/:format` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/reports/years` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/reports/years/:format` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ## Matriste görünmeyen ek kurallar
 

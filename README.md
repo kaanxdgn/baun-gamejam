@@ -48,6 +48,8 @@ Canlıda tarayıcı oyunlarını ayrı bir alan adından sunmak için `GAMES_ORI
 | `npm run db:types` | Migrasyondan sonra veritabanı tiplerini yeniler |
 | `npm audit` | Bağımlılık açığı kontrolü |
 
+Belge PDF'lerinde kullanılan yazı tipleri `apps/api/assets/fonts` klasöründedir (SIL Open Font License).
+
 Test raporları `reports/` klasörüne yazılır.
 
 ## Belgeler

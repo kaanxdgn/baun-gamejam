@@ -101,3 +101,6 @@ export type ReportQuery = z.infer<typeof reportQuery>;
 export type CellType = 'text' | 'number' | 'money' | 'percent';
 /** Tablo, grafik, CSV, Excel ve PDF aynı veriden üretilir; çıktıların birbirinden farklı sayı gösterme ihtimali kalmaz. */
 export interface ReportTable { title: string; columns: { label: string; type: CellType }[]; rows: (string | number | null)[][]; chart?: { label: number; value: number }; note?: string }
+
+export const EMAIL_FIELDS: Record<string, string> = { ad: '(kişinin adı)', etkinlik: '(etkinlik adı)', etkinlik_id: '(bağlantı için etkinlik kimliği)', adres: '(site adresi)', baglanti: '(tek kullanımlık bağlantı)', son_tarih: '(son tarih)', egitim: '(eğitim adı)', degisiklik: '(neyin değiştiği)', tarih: '(tarih)', oran: '(devam oranı)', sinir: '(devam sınırı)', takim: '(takım adı)', gerekce: '(gerekçe)', baslik: '(duyuru başlığı)', metin: '(duyuru metni)', konum: '(yer)', durum: '(teslim durumu)', sayi: '(oyun sayısı)', belge: '(belge adı)', numara: '(belge numarası)' };
+export const CERTIFICATE_FIELD_LABELS: Record<string, string> = { ad: 'ad soyad', etkinlik: 'etkinlik adı', yil: 'yıl', saat: 'eğitim saati', devam: 'devam yüzdesi', takim: 'takım', oyun: 'oyun', egitimler: 'verdiği eğitimler', oyun_sayisi: 'değerlendirdiği oyun sayısı', odul: 'ödül adı' };
