@@ -1,10 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { DEFAULT_FIELDS, type Role } from '@gj/shared';
+import { CERTIFICATE_KINDS, type CertificateKind, DEFAULT_FIELDS, type EventRole, type Role } from '@gj/shared';
+import { sql } from 'kysely';
 import sharp from 'sharp';
+import { CertificatesService } from '../certificates/certificates.service';
 import { hashPassword } from '../common/crypto';
-import { API_ROOT, loadEnvFile } from '../config';
+import { API_ROOT, type Config, loadEnvFile } from '../config';
+import { notify } from '../mail/notices';
 import { readCriteria, writeFields } from '../events/config.service';
 import { createDatabase, type Trx } from './database';
 import { buildTeams } from '../jam/team-builder';
@@ -35,6 +38,7 @@ const RULES = 'Takımlar organizatörler tarafından oluşturulur.\nOyun, yarı�
 
 export async function seed(url: string, password: string) {
   const db = createDatabase(url);
+  let archived = '';
   try {
     const passwordHash = await hashPassword(password);
     await db.transaction().execute(async (trx) => {
@@ -93,9 +97,16 @@ export async function seed(url: string, password: string) {
       for (const [eventId, day, kind] of [[mini, -46, 'judging'], [done, -396, 'finished']] as const) {
         await applicants(trx, eventId, campers, 'accepted', [], 99, day);
         await jam(trx, eventId, kind, ids, campers);
+        await pastCamp(trx, eventId, kind === 'judging' ? -40 : -385, ids, campers);
       }
+      for (const [eventId, day, people] of [[open, -5, students.slice(1, 4)], [running, -2, campers], [mini, -5, campers], [done, -378, campers]] as const) await community(trx, eventId, day, eventId === running ? ids.organizator2 : ids.organizator, [...people], eventId === open);
       await trx.updateTable('events').set({ status: 'archived', archived_at: at(-370) }).where('id', '=', done).execute();
+      archived = done;
     });
+    // Belgeler uygulamanın kendi kurallarıyla düzenlenir. Örnek kişilere posta gitmez, kuyruk kapatılır.
+    const certificates = new CertificatesService(db, { APP_URL: '' } as Config);
+    for (const kind of Object.keys(CERTIFICATE_KINDS) as CertificateKind[]) await certificates.issueAll(null, archived, kind);
+    await db.updateTable('email_outbox').set({ status: 'sent', sent_at: new Date() }).execute();
   } finally {
     await db.destroy();
   }
@@ -241,6 +252,72 @@ async function jam(trx: Trx, eventId: string, kind: 'judging' | 'finished', ids:
     { event_id: eventId, name: 'En iyi görsel ve ses', kind: 'criterion', criterion_id: criteria[1].id, winner_game_id: bestVisual, sort_order: 3 }, { event_id: eventId, name: 'Halkın favorisi', kind: 'public_vote', winner_game_id: favorite, sort_order: 4 },
   ]).execute();
   await trx.updateTable('events').set({ results_finalized_at: new Date(ends.getTime() + 2 * 86_400_000) }).where('id', '=', eventId).execute();
+}
+
+/** Biten etkinliklerin eğitim programı, yoklaması ve ödenmiş hakedişleri. */
+async function pastCamp(trx: Trx, eventId: string, day: number, ids: Record<Person, string>, campers: string[]) {
+  const staff = [{ user: ids.egitmen, role: 'instructor' as const, rate: 55000 }, ...((await trx.selectFrom('role_assignments').select('id').where('event_id', '=', eventId).where('user_id', '=', ids.yardimci).executeTakeFirst()) ? [{ user: ids.yardimci, role: 'assistant_instructor' as const, rate: 30000 }] : [])];
+  await trx.insertInto('fee_rates').values(staff.map((s) => ({ event_id: eventId, user_id: s.user, role: s.role, hourly_rate_kurus: s.rate }))).execute();
+  for (const [k, [title, from, to, body]] of ([['Oyun fikrini daraltmak', 10, 12, 'Bir fikri 48 saatte bitecek boyuta indirme.'], ['JavaScript ile ilk oyun', 10, 13, 'Oyun döngüsü, girdi ve çarpışma.'], ['Piksel sanatı atölyesi', 13, 16, 'Palet, karakter ve arka plan çizimi.'], ['Test ve yayınlama', 10, 12, 'Oyuncu testi, paketleme ve teslim.']] as const).entries()) {
+    const minutes = (to - from) * 60;
+    const { id } = await trx.insertInto('trainings').values({ event_id: eventId, title, description: body, location: 'Mühendislik Fakültesi, Laboratuvar 2', starts_at: at(day + k, from), ends_at: at(day + k, to) }).returning('id').executeTakeFirstOrThrow();
+    await trx.insertInto('training_staff').values(staff.map((s) => ({ training_id: id, user_id: s.user, role: s.role }))).execute();
+    await trx.insertInto('earnings').values(staff.map((s) => ({ training_id: id, user_id: s.user, role: s.role, planned_minutes: minutes, actual_minutes: minutes, approved_minutes: minutes, rate_kurus_snapshot: s.rate, amount_kurus: (minutes * s.rate) / 60, approved_by: ids.organizator, approved_at: at(day + 5), status: 'paid' as const, paid_at: at(day + 7), payment_note: 'Örnek ödeme' }))).execute();
+    const s = await trx.insertInto('attendance_sessions').values({ training_id: id, label: 'Derse giriş', starts_at: at(day + k, from), late_after: new Date(at(day + k, from).getTime() + 15 * 60_000), closes_at: at(day + k, from + 1), processed_at: at(day + k, from + 1), created_by: ids.egitmen }).returning('id').executeTakeFirstOrThrow();
+    // Üç kişi devam sınırının altında kalır; katılım belgesi koşulu bu kişilerle görülür.
+    await trx.insertInto('attendance_records').values(campers.map((user_id, i) => { const status = i % 8 === 7 && k > 0 ? ('absent' as const) : (i + k) % 9 === 4 ? ('late' as const) : ('present' as const); return { session_id: s.id, user_id, status, source: status === 'absent' ? 'system' : 'qr', recorded_at: at(day + k, from) }; })).execute();
+    await trx.insertInto('training_ratings').values(campers.slice(0, 8).map((user_id, i) => ({ training_id: id, user_id, rating: 3 + ((i + k) % 3) }))).execute();
+  }
+}
+
+/** Duyuru, galeri, sponsor, bütçe ve kaynak örnekleri. Fotoğraflar çizimdir, gerçek kişi içermez. */
+async function community(trx: Trx, eventId: string, day: number, organizer: string, people: string[], upcoming: boolean) {
+  const e = await trx.selectFrom('events').select(['name', 'slug']).where('id', '=', eventId).executeTakeFirstOrThrow();
+  const news: { title: string; body: string; audience: EventRole[]; pub: boolean; day: number }[] = upcoming
+    ? [{ title: 'Başvurular açıldı', body: 'Başvuru formunu doldururken transkriptini PDF olarak hazır bulundur.', audience: [], pub: true, day }]
+    : [{ title: 'Laboratuvar girişi', body: 'Mühendislik Fakültesi’ne giriş için öğrenci kimliğini yanında getir.', audience: ['participant'], pub: false, day }, { title: `${e.name} fotoğrafları galeride`, body: 'Sen de fotoğraflarını paylaşabilir, takımını etiketleyebilirsin.', audience: ['participant', 'instructor', 'jury'], pub: true, day: day + 1 }];
+  for (const n of news) {
+    const { id } = await trx.insertInto('announcements').values({ event_id: eventId, title: n.title, body: n.body, audience: sql<EventRole[]>`${sql.val(n.audience)}::role_name[]` as never, is_public: n.pub, publish_at: at(n.day), dispatched_at: at(n.day), created_by: organizer }).returning('id').executeTakeFirstOrThrow();
+    if (day > -100) await notify(trx, { userIds: n.audience.length ? people : [], eventId, kind: 'announcement', title: n.title, body: n.body, dedupeKey: `announcement:${id}` });
+  }
+  if (upcoming) await trx.insertInto('announcements').values({ event_id: eventId, title: 'Son üç gün', body: 'Başvurular üç gün sonra kapanıyor.', audience: sql<EventRole[]>`'{applicant}'::role_name[]` as never, is_public: true, publish_at: at(9), created_by: organizer }).execute();
+
+  const sponsors: [string, string, number, string][] = [['Zeytinlik Yazılım (örnek)', 'Ana sponsor', 2_500_000, ''], ['Körfez Bilgisayar (örnek)', 'Ekipman sponsoru', 0, 'Dört dizüstü bilgisayar'], ['Kazdağı Kahve (örnek)', 'İkram sponsoru', 400_000, 'Çay ve kahve']];
+  const ids: string[] = [];
+  for (const [i, [name, tier, cash, kind]] of sponsors.entries()) ids.push((await trx.insertInto('sponsors').values({ event_id: eventId, name, tier, cash_kurus: cash, in_kind: kind, website: 'https://example.com', sort_order: i }).returning('id').executeTakeFirstOrThrow()).id);
+  const cat: Record<string, string> = {};
+  for (const [name, planned] of [['Yemek ve ikram', 1_200_000], ['Baskı ve tanıtım', 300_000], ['Ödüller', 900_000]] as const) cat[name] = (await trx.insertInto('budget_categories').values({ event_id: eventId, name, planned_kurus: planned }).returning('id').executeTakeFirstOrThrow()).id;
+  await trx.insertInto('budget_entries').values([
+    { event_id: eventId, direction: 'income', amount_kurus: 2_500_000, description: 'Ana sponsor desteği', sponsor_id: ids[0], occurred_on: at(day), created_by: organizer }, { event_id: eventId, direction: 'expense', amount_kurus: 145_000, description: 'Afiş ve yaka kartı', category_id: cat['Baskı ve tanıtım'], occurred_on: at(day), created_by: organizer },
+    ...(upcoming ? [] : [{ event_id: eventId, direction: 'expense', amount_kurus: 780_000, description: 'Üç günlük öğle yemeği', category_id: cat['Yemek ve ikram'], occurred_on: at(day + 1), created_by: organizer }]),
+  ]).execute();
+  const teams = await trx.selectFrom('teams').select(['id', 'name']).where('event_id', '=', eventId).orderBy('name').execute();
+  const rooms: string[] = [];
+  for (const [i, name] of ['Laboratuvar 1', 'Laboratuvar 2', 'Atölye'].entries()) rooms.push((await trx.insertInto('workspaces').values({ event_id: eventId, name, capacity: 12 - i * 2, team_id: teams[i]?.id ?? null }).returning('id').executeTakeFirstOrThrow()).id);
+  for (let i = 1; i <= 4; i++) {
+    const q = await trx.insertInto('equipment').values({ event_id: eventId, name: i < 4 ? 'Dizüstü bilgisayar' : 'Çizim tableti', serial_no: `ORNEK-${String(i).padStart(3, '0')}` }).returning('id').executeTakeFirstOrThrow();
+    if (i < 3) await trx.insertInto('equipment_allocations').values(teams[i] ? { equipment_id: q.id, team_id: teams[i].id } : { equipment_id: q.id, workspace_id: rooms[0] }).execute();
+  }
+  await trx.insertInto('catering_plans').values([{ event_id: eventId, served_at: at(upcoming ? 32 : day + 3, 12), title: 'Öğle yemeği', headcount: 34, notes: 'Vejetaryen seçenek var' }, { event_id: eventId, served_at: at(upcoming ? 32 : day + 3, 16), title: 'Çay ve atıştırmalık', headcount: 34 }]).execute();
+  await trx.insertInto('organizer_tasks').values([{ event_id: eventId, title: 'Laboratuvar anahtarlarını al', assignee_id: organizer, due_at: at(day), status: 'done', created_by: organizer }, { event_id: eventId, title: 'Jüri yaka kartlarını bastır', assignee_id: organizer, due_at: at(Math.max(day + 4, 3)), status: day < -100 ? 'done' : 'todo', created_by: organizer }]).execute();
+  if (upcoming) return;
+
+  const root = process.env.UPLOAD_DIR ? resolve(process.env.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads');
+  const save = async (data: Buffer, owner: string) => { const key = `${randomUUID()}.webp`; await writeFile(join(root, key), data, { mode: 0o600 }); return (await trx.insertInto('files').values({ owner_id: owner, event_id: eventId, purpose: 'media', visibility: 'event', original_name: 'ornek.webp', storage_key: key, mime_type: 'image/webp', size_bytes: data.length, sha256: createHash('sha256').update(data).digest() }).returning('id').executeTakeFirstOrThrow()).id; };
+  const albums: string[] = [];
+  for (const name of ['Eğitimler', 'Game Jam']) albums.push((await trx.insertInto('albums').values({ event_id: eventId, name }).returning('id').executeTakeFirstOrThrow()).id);
+  const captions = ['Sabah oturumu başladı', 'Beyaz tahtada bölüm planı', 'Karakter eskizleri', 'Öğle arası', 'Prototip ilk kez çalıştı', 'Gece vardiyası', 'Ses kaydı', 'Son kontroller'];
+  for (const [i, caption] of captions.entries()) {
+    const [w, h] = i % 3 === 1 ? [1200, 1500] : [1600, 1067], author = people[(i * 3 + 1) % people.length];
+    const desk = Array.from({ length: 4 }, (_, k) => `<rect x="${w * (0.08 + k * 0.23)}" y="${h * (0.52 + ((i + k) % 3) * 0.05)}" width="${w * 0.17}" height="${h * 0.14}" rx="10" fill="${hex(i + k + 1)}"/><circle cx="${w * (0.165 + k * 0.23)}" cy="${h * (0.4 + ((i + k) % 3) * 0.05)}" r="${w * 0.045}" fill="${hex(i + k + 3)}"/>`).join('');
+    const full = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${hex(i + 3)}"/><rect x="${w * 0.1}" y="${h * 0.08}" width="${w * 0.8}" height="${h * 0.22}" fill="#f4f1e8"/><path d="M${w * 0.14} ${h * 0.25} L${w * 0.3} ${h * (0.12 + (i % 4) * 0.02)} L${w * 0.5} ${h * 0.22} L${w * 0.84} ${h * 0.12}" stroke="${hex(i)}" stroke-width="14" fill="none"/>${desk}<rect y="${h * 0.8}" width="${w}" height="${h * 0.2}" fill="#2e282a"/></svg>`)).webp({ quality: 82 }).toBuffer();
+    const created = at(day + 1 + Math.floor(i / 3), 10 + (i % 8));
+    const { id } = await trx.insertInto('media_posts').values({ event_id: eventId, album_id: albums[i < 4 ? 0 : 1], author_id: author, file_id: await save(full, author), thumbnail_file_id: await save(await sharp(full).resize({ width: 640 }).webp({ quality: 74 }).toBuffer(), author), media_type: 'image', caption, is_public: i % 4 !== 3, width: w, height: h, created_at: created > new Date() ? new Date(Date.now() - (9 - i) * 3600_000) : created }).returning('id').executeTakeFirstOrThrow();
+    await trx.insertInto('media_likes').values(people.slice(i, i + 3 + (i % 5)).map((user_id) => ({ post_id: id, user_id }))).execute();
+    if (i % 2 === 0) await trx.insertInto('media_comments').values({ post_id: id, author_id: people[(i + 5) % people.length], body: i ? 'Bu kareyi afişe koyalım.' : 'Harika bir gündü.' }).execute();
+    await trx.insertInto('media_tags').values([...(teams[i] ? [{ post_id: id, team_id: teams[i].id }] : []), { post_id: id, user_id: people[(i + 2) % people.length] }]).execute();
+    if (i === 5 && day > -100) await trx.insertInto('media_reports').values({ post_id: id, reporter_id: people[0], reason: 'Örnek bildirim: ekranda özel bir not görünüyor.' }).execute();
+  }
 }
 
 interface EventSeed { slug: string; name: string; year: number; tagline: string; description: string; days: number[]; programmers: number; designers: number; colors: [string, string, string, string] }

@@ -5,14 +5,19 @@ import { AdminController } from '../admin/admin.controller';
 import { ApplicantController, ReviewController } from '../applications/applications.controller';
 import { HealthController } from '../app';
 import { AuthController } from '../auth/auth.controller';
+import { CertificatesController } from '../certificates/certificates.controller';
 import { ACCESS, type AccessRule } from '../common/access';
 import { EventConfigController } from '../events/config.controller';
 import { EventsController } from '../events/events.controller';
+import { FinanceController } from '../finance/finance.controller';
 import { FilesController } from '../files/files.controller';
 import { GamesController, JuryController, TeamsController, TeamSpaceController } from '../jam/jam.controller';
+import { MediaController } from '../media/media.controller';
+import { NoticesController } from '../notices/notices.controller';
+import { ReportsController } from '../reports/reports.controller';
 import { AttendanceController, FeesController, TrainingController } from '../training/training.controller';
 
-export const CONTROLLERS: Type[] = [HealthController, AuthController, AdminController, EventsController, EventConfigController, ApplicantController, ReviewController, FilesController, TrainingController, AttendanceController, FeesController, TeamsController, TeamSpaceController, GamesController, JuryController];
+export const CONTROLLERS: Type[] = [HealthController, AuthController, AdminController, EventsController, EventConfigController, ApplicantController, ReviewController, FilesController, TrainingController, AttendanceController, FeesController, TeamsController, TeamSpaceController, GamesController, JuryController, NoticesController, MediaController, CertificatesController, FinanceController, ReportsController];
 export interface RouteInfo { method: string; path: string; rule: AccessRule | undefined }
 
 /** Yetki matrisi ve yetki testleri bu listeyi kullanır; belge koddan ayrı düşemez. */

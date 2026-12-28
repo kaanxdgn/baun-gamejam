@@ -99,6 +99,7 @@ export interface Announcements {
   id: Generated<string>;
   is_public: Generated<boolean>;
   publish_at: Generated<Timestamp>;
+  send_email: Generated<boolean>;
   title: string;
 }
 
@@ -293,6 +294,7 @@ export interface Certificates {
 }
 
 export interface CertificateTemplates {
+  auto_issued_at: Timestamp | null;
   body: string;
   conditions: Generated<Json>;
   design: Generated<Json>;
@@ -621,11 +623,14 @@ export interface MediaPosts {
   created_at: Generated<Timestamp>;
   event_id: string;
   file_id: string;
+  height: number | null;
   id: Generated<string>;
   is_public: Generated<boolean>;
   media_type: string;
+  moderation_reason: string | null;
   status: Generated<MediaStatus>;
   thumbnail_file_id: string | null;
+  width: number | null;
 }
 
 export interface MediaReports {

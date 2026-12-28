@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, HttpCode, Ip, Param, Patch, Post, Req } from '@nestjs/common';
-import { assignRoleSchema, auditQuery, createEventSchema, eventStatusSchema, type UpdateEvent, updateEventSchema } from '@gj/shared';
+import { assignRoleSchema, auditQuery, archiveQuery, createEventSchema, eventStatusSchema, type UpdateEvent, updateEventSchema } from '@gj/shared';
 import type { z } from 'zod';
 import { AuditService } from '../admin/audit.service';
 import { AdminOnly, type AppRequest, type Auth, EventRoles, Public, SignedIn } from '../common/access';
@@ -14,6 +14,8 @@ export class EventsController {
   @Public() @Get('public/events')
   listPublic() { return this.events.listPublic(); }
 
+  @Public() @Get('public/archive')
+  archive(@ZQuery(archiveQuery) q: z.infer<typeof archiveQuery>) { return this.events.archive(q); }
   @Public() @Get('public/events/:slug')
   getPublic(@Param('slug') slug: string, @Req() req: AppRequest) { return this.events.getPublic(slug, req.auth); }
 

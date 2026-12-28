@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../common/e
 import { DATABASE, type Database, type Queryable, type Trx } from '../db/database';
 import type { Events, EventThemes } from '../db/types';
 import { writeFields } from './config.service';
+import { type ArchiveQuery, readRecord, searchArchive } from './record';
 import { slugify } from './slug';
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -60,10 +61,14 @@ export class EventsService {
       this.db.selectFrom('jam_themes').select(['title', 'description']).where('event_id', '=', e.id).where('reveal_at', '<=', new Date()).executeTakeFirst(),
       this.db.selectFrom('games').select((eb) => eb.fn.countAll<string>().as('n')).where('event_id', '=', e.id).where('published_at', 'is not', null).executeTakeFirstOrThrow(),
     ]);
+    const [sponsors, record] = await Promise.all([
+      this.db.selectFrom('sponsors').select(['name', 'website', 'tier', 'logo_file_id']).where('event_id', '=', e.id).orderBy('sort_order').orderBy('name').execute(), readRecord(this.db, e),
+    ]);
     const { visibility } = settingsOf(e);
     const layout = visibility.schedule ? summary.theme.layout : summary.theme.layout.filter((b) => b !== 'schedule');
-    return { ...hideQuota(e, summary), theme: { ...summary.theme, layout }, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, faqs, people: visibility.people ? people : [], jamTheme: jamTheme ?? null, gameCount: Number(games.n), resultsPublished: !!e.results_finalized_at && !!e.results_at && e.results_at.getTime() <= Date.now() };
+    return { ...hideQuota(e, summary), theme: { ...summary.theme, layout }, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, faqs, people: visibility.people ? people : [], jamTheme: jamTheme ?? null, gameCount: Number(games.n), resultsPublished: !!e.results_finalized_at && !!e.results_at && e.results_at.getTime() <= Date.now(), sponsors: sponsors.map((s) => ({ name: s.name, website: s.website, tier: s.tier, logoUrl: fileUrl(s.logo_file_id) })), record };
   }
+  archive(q: ArchiveQuery) { return searchArchive(this.db, q); }
 
   async listManaged(auth: Auth) {
     let q = this.db.selectFrom('events').selectAll().orderBy('year', 'desc').orderBy('created_at', 'desc').limit(200);

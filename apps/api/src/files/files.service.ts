@@ -3,19 +3,21 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { MaterialKind } from '@gj/shared';
+import { type MaterialKind, MEDIA_IMAGE_BYTES } from '@gj/shared';
 import type { Response } from 'express';
 import sharp from 'sharp';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { API_ROOT, CONFIG, type Config } from '../config';
 import { DATABASE, type Database, type Queryable } from '../db/database';
-import { inspectBuild, inspectMaterial, inspectPdf } from './inspect';
+import { cleanVideo, inspectBuild, inspectMaterial, inspectPdf } from './inspect';
 
 const MB = 1024 * 1024;
 const USER_QUOTA = 100 * MB;
 const EVENT_IMAGE_QUOTA = 200 * MB;
 const EVENT_BUILD_QUOTA = 10_240 * MB;
 const EVENT_MATERIAL_QUOTA = 2048 * MB;
+const EVENT_MEDIA_QUOTA = 5120 * MB;
+const PERSON_MEDIA_QUOTA = 500 * MB;
 export interface Upload { buffer: Buffer; originalname: string }
 interface Stored { buffer: Buffer; name: string; mime: string; ext: string }
 
@@ -73,6 +75,43 @@ export class FilesService {
     const used = await db.selectFrom('files').select((eb) => eb.fn.sum<string>('size_bytes').as('n')).where('event_id', '=', meta.eventId).where('visibility', '=', 'public').where('deleted_at', 'is', null).executeTakeFirst();
     if (Number(used?.n ?? 0) + buffer.length > EVENT_IMAGE_QUOTA) throw conflict('storage_quota', 'Etkinliğin görsel alanı doldu.');
     return this.store(db, { buffer, name: safeName(up.originalname, 'webp'), mime: 'image/webp', ext: 'webp' }, { ...meta, visibility: 'public' }, fn);
+  }
+
+  /**
+   * Paylaşım dosyaları her zaman yetki denetimli adresten sunulur; gizlenen paylaşım o anda erişilmez olur.
+   * Görsel ve küçük hâli yeniden kodlanır, videonun konum ve cihaz bilgisi silinir.
+   */
+  async storeMedia<T>(db: Queryable, up: Upload, meta: { ownerId: string; eventId: string }, fn: (m: { fileId: string; thumbId: string | null; type: 'image' | 'video'; width: number | null; height: number | null }) => Promise<T>): Promise<T> {
+    const video = cleanVideo(up.buffer);
+    let main: Stored, thumb: Stored | null = null, width: number | null = null, height: number | null = null;
+    if (video) main = { buffer: video, name: safeName(up.originalname, 'mp4'), mime: 'video/mp4', ext: 'mp4' };
+    else {
+      if (up.buffer.length > MEDIA_IMAGE_BYTES) throw badRequest('file_rejected', 'Fotoğraf en fazla 15 MB olabilir.', { file: 'Fotoğraf en fazla 15 MB olabilir' });
+      try {
+        const img = sharp(up.buffer, { limitInputPixels: 60_000_000, failOn: 'error' });
+        if (!['jpeg', 'png', 'webp'].includes((await img.metadata()).format ?? '')) throw new Error('format');
+        const big = await img.rotate().resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
+        ({ width, height } = big.info);
+        const name = safeName(up.originalname, 'webp');
+        main = { buffer: big.data, name, mime: 'image/webp', ext: 'webp' };
+        thumb = { buffer: await sharp(big.data).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer(), name, mime: 'image/webp', ext: 'webp' };
+      } catch { throw badRequest('file_rejected', 'JPEG, PNG, WebP fotoğraf veya MP4 video seç.', { file: 'JPEG, PNG, WebP fotoğraf veya MP4 video seç' }); }
+    }
+    const size = main.buffer.length + (thumb?.buffer.length ?? 0);
+    const used = await db.selectFrom('files').select((eb) => [eb.fn.sum<string>('size_bytes').as('event'), eb.fn.sum<string>('size_bytes').filterWhere('owner_id', '=', meta.ownerId).as('mine')]).where('event_id', '=', meta.eventId).where('purpose', '=', 'media').where('deleted_at', 'is', null).executeTakeFirstOrThrow();
+    if (Number(used.mine ?? 0) + size > PERSON_MEDIA_QUOTA) throw conflict('storage_quota', 'Bu etkinlikteki paylaşım alanın doldu. Eski bir paylaşımını silebilirsin.');
+    if (Number(used.event ?? 0) + size > EVENT_MEDIA_QUOTA) throw conflict('storage_quota', 'Etkinliğin paylaşım alanı doldu.');
+    const m = { ...meta, purpose: 'media', visibility: 'event' as const };
+    const type = video ? ('video' as const) : ('image' as const);
+    return this.store(db, main, m, (fileId) => (thumb ? this.store(db, thumb, m, (thumbId) => fn({ fileId, thumbId, type, width, height })) : fn({ fileId, thumbId: null, type, width, height })));
+  }
+  /** Yetki kontrolü çağıranın sorumluluğundadır. Videoda ileri sarma için aralık isteklerini destekler. */
+  async sendMedia(id: string, shared: boolean, res: Response) {
+    const f = await this.db.selectFrom('files').select(['storage_key', 'mime_type']).where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
+    if (!f) throw notFound('Dosya bulunamadı.');
+    await new Promise<void>((done, fail) => res.sendFile(this.path(f.storage_key), {
+      headers: { 'Content-Type': f.mime_type, 'Cache-Control': shared ? 'public, max-age=300' : 'private, max-age=300', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' }, cacheControl: false,
+    }, (e) => { if (e && !res.headersSent) fail(notFound('Dosya bulunamadı.')); else done(); }));
   }
 
   async markDeleted(db: Queryable, id: string) { await db.updateTable('files').set({ deleted_at: new Date() }).where('id', '=', id).execute(); }

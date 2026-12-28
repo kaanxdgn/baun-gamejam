@@ -6,10 +6,11 @@ export function toCsv(rows: string[][]) {
   return '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
-export function sendCsv(res: Response, name: string, csv: string) {
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${name}.csv"`);
-  res.send(csv);
+export function sendFile(res: Response, name: string, type: string, data: Buffer | string) {
+  res.setHeader('Content-Type', type);
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.send(data);
 }
+export const sendCsv = (res: Response, name: string, csv: string) => sendFile(res, `${name}.csv`, 'text/csv; charset=utf-8', csv);
 /** Türkçe Excel ondalık ayracı olarak virgül bekler. */
 export const trNumber = (n: number | null) => (n === null ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
