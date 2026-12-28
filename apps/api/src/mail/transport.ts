@@ -8,8 +8,10 @@ export interface MailTransport { send(m: Mail): Promise<void> }
 export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
 
 export function createMailTransport(config: Config): MailTransport {
+  if (config.SMTP_URL === 'kapali') return { send: async () => { throw new Error('E-posta sunucusu ayarlanmadı (SMTP_URL)'); } };
   if (config.SMTP_URL) {
-    const smtp = createTransport(config.SMTP_URL, { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } as object);
+    const smtp = createTransport({ url: config.SMTP_URL, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000, requireTLS: config.NODE_ENV === 'production' } as object);
+    // Üretimde şifresiz bağlantıya düşülmez (requireTLS).
     // example.com gibi ayrılmış alan adları kimseye ait değildir; örnek hesaplara posta gönderip geri dönen iletiler üretilmez.
     return { send: async (m) => void (/@([\w-]+\.)*example\.(com|org|net)$/i.test(m.to) || await smtp.sendMail({ from: config.MAIL_FROM, ...m })) };
   }

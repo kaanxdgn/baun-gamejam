@@ -4,7 +4,7 @@ import { type z, z as zod } from 'zod';
 import { badRequest } from './errors';
 
 export class ZodPipe implements PipeTransform {
-  constructor(private readonly schema: z.ZodType) {}
+  constructor(readonly schema: z.ZodType) {}
   transform(value: unknown) {
     const parsed = this.schema.safeParse(value ?? {});
     if (parsed.success) return parsed.data;

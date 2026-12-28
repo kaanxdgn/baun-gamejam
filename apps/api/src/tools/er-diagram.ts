@@ -5,7 +5,7 @@ import { API_ROOT, loadEnvFile } from '../config';
 
 const GROUPS: [string, string[]][] = [
   ['Kimlik ve denetim', ['users', 'sessions', 'account_tokens', 'login_throttles', 'app_settings', 'audit_logs', 'role_assignments']],
-  ['Etkinlik, tema ve dosya', ['events', 'event_themes', 'event_faqs', 'files']],
+  ['Etkinlik, tema ve dosya', ['events', 'event_themes', 'event_faqs', 'files', 'file_blobs']],
   ['Bildirim', ['email_templates', 'email_outbox', 'announcements', 'notifications']],
   ['Başvuru ve seçim', ['faculties', 'departments', 'application_fields', 'applications', 'evaluation_criteria', 'application_reviews', 'application_scores', 'selection_decisions', 'invitations']],
   ['Eğitim, hakediş ve yoklama', ['trainings', 'training_staff', 'training_materials', 'training_questions', 'training_answers', 'training_ratings', 'fee_rates', 'earnings', 'earning_adjustments', 'attendance_sessions', 'attendance_qr_tokens', 'attendance_records', 'attendance_changes']],

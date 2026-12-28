@@ -1,0 +1,23 @@
+# Render "Blueprint": New > Blueprint ile bu depoyu seçince servis bu ayarlarla kurulur. Gizli değerler panelden girilir (sync: false).
+services:
+  - type: web
+    name: baun-gamejam
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: 22.24.0 }
+      - { key: NODE_ENV, value: production }
+      - { key: STORAGE, value: database }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: CLIENT_IP_HEADER, value: cf-connecting-ip }
+      - { key: SEED_DEMO, value: "1" }
+      - { key: APP_SECRET, generateValue: true }
+      - { key: DATABASE_URL, sync: false }
+      - { key: SEED_PASSWORD, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }

@@ -1,0 +1,33 @@
+name: Testler
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: gamejam, POSTGRES_PASSWORD: gamejam, POSTGRES_DB: gamejam_test }
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U gamejam -d gamejam_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Yalnızca bu iş için açılan geçici veritabanı ve anahtar; gerçek bir yerde kullanılmaz.
+      TEST_DATABASE_URL: postgres://gamejam:gamejam@localhost:5433/gamejam_test
+      APP_SECRET: yalnizca-otomatik-testlerde-kullanilan-anahtar
+      TZ: Europe/Istanbul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: raporlar, path: reports/ }

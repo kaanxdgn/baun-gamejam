@@ -1,13 +1,15 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { join, resolve } from 'node:path';
 import { Controller, type DynamicModule, Get, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import express, { type NextFunction, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { sql } from 'kysely';
 import { AdminController } from './admin/admin.controller';
@@ -24,6 +26,7 @@ import { SessionService } from './auth/session.service';
 import { type AppRequest, Public } from './common/access';
 import { AccessGuard } from './common/access.guard';
 import { PersonThrottlerGuard, throttlers } from './common/throttle.guard';
+import { publicCache } from './common/public-cache';
 import { ErrorFilter } from './common/error.filter';
 import { API_ROOT, CONFIG, type Config } from './config';
 import { CertificatesController } from './certificates/certificates.controller';
@@ -49,6 +52,8 @@ import { MediaService } from './media/media.service';
 import { NoticesController } from './notices/notices.controller';
 import { NoticesService } from './notices/notices.service';
 import { AnnouncementWorker, ReminderWorker } from './notices/notices.worker';
+import { PrivacyController } from './privacy/privacy.controller';
+import { PrivacyService, RetentionWorker } from './privacy/privacy.service';
 import { ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
 import { AttendanceService, AttendanceWorker } from './training/attendance.service';
@@ -93,6 +98,8 @@ class ApplicationsModule {}
 class TrainingModule {}
 @Module({ imports: [FilesModule], controllers: [TeamsController, TeamSpaceController, GamesController, JuryController], providers: [TeamsService, JamService, GamesService, JuryService, Html5Worker] })
 class JamModule {}
+@Module({ imports: [AuthModule, FilesModule], controllers: [PrivacyController], providers: [PrivacyService, RetentionWorker] })
+class PrivacyModule {}
 @Module({ controllers: [NoticesController], providers: [NoticesService, AnnouncementWorker, ReminderWorker] })
 class NoticesModule {}
 @Module({ imports: [FilesModule], controllers: [MediaController], providers: [MediaService] })
@@ -111,7 +118,7 @@ export class AppModule {
   static with(config: Config, transport?: MailTransport): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot(throttlers(config.RATE_LIMIT_PER_MINUTE)), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, JamModule, FilesModule, MailModule, NoticesModule, MediaModule, CertificatesModule, FinanceModule, ReportsModule],
+      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot(throttlers(config.RATE_LIMIT_PER_MINUTE)), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, JamModule, FilesModule, MailModule, NoticesModule, MediaModule, CertificatesModule, FinanceModule, ReportsModule, PrivacyModule],
       controllers: [HealthController],
       providers: [
         { provide: APP_GUARD, useClass: PersonThrottlerGuard },
@@ -127,6 +134,11 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
   const log = new Logger('HTTP');
   app.set('trust proxy', config.TRUST_PROXY);
   app.disable('x-powered-by');
+  if (config.CLIENT_IP_HEADER) app.use((req: Request, _: Response, next: NextFunction) => {
+    const ip = req.headers[config.CLIENT_IP_HEADER!];
+    if (typeof ip === 'string' && isIP(ip)) Object.defineProperty(req, 'ip', { value: ip });
+    next();
+  });
   app.use(helmet({
     contentSecurityPolicy: { useDefaults: false, directives: {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], mediaSrc: ["'self'", 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
@@ -138,14 +150,17 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
     req.id = randomUUID();
     res.setHeader('X-Request-Id', req.id);
     if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
-    const started = Date.now();
-    // Sorgu metni, gövde ve başlıklar yazılmaz; kişisel veri ve anahtar içerebilirler.
-    if (config.NODE_ENV !== 'test') res.on('finish', () => log.log(`${req.id} ${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`));
+    const started = Date.now(), path = req.path.replace(/^\/oyna\/.*/, '/oyna/…');
+    // Sorgu metni, gövde ve başlıklar yazılmaz; kişisel veri ve anahtar içerebilirler. Oyun adresindeki imza da gizlenir.
+    if (config.NODE_ENV !== 'test') res.on('finish', () => log.log(`${req.id} ${req.method} ${path} ${res.statusCode} ${Date.now() - started}ms`));
     next();
   });
+  // Kimlik yanıtları sıkıştırılmaz: gizli değer ile kullanıcı girdisinin aynı sıkıştırılmış yanıtta bulunması boyuttan sızıntıya yol açabilir (BREACH).
+  app.use(compression({ filter: (req, res) => !req.originalUrl?.startsWith('/api/auth') && compression.filter(req, res) }));
   app.use(PLAY_PREFIX, serveHtml5(config, app.get(FilesService, { strict: false }).root));
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
+  app.use(publicCache(config.NODE_ENV === 'test' ? 0 : config.PUBLIC_CACHE_SECONDS));
   app.setGlobalPrefix('api');
 
   // Üretimde arayüz de buradan sunulur: tek adres, dolayısıyla CORS gerekmez.
