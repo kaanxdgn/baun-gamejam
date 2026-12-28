@@ -1,6 +1,6 @@
 # ER diyagramı
 
-Bu dosya `npm run docs:er` ile çalışan veritabanından üretilir. 70 tablo, 147 yabancı anahtar. Alan ayrıntısı olmayan kutular başka bölümde tanımlıdır.
+Bu dosya `npm run docs:er` ile çalışan veritabanından üretilir. 71 tablo, 147 yabancı anahtar. Alan ayrıntısı olmayan kutular başka bölümde tanımlıdır.
 
 ## Kimlik ve denetim
 
@@ -30,6 +30,7 @@ erDiagram
     timestamptz email_verified_at
     timestamptz created_at
     timestamptz updated_at
+    timestamptz erased_at
   }
   sessions {
     uuid id PK
@@ -162,6 +163,10 @@ erDiagram
     bytea sha256
     timestamptz created_at
     timestamptz deleted_at
+  }
+  file_blobs {
+    text storage_key PK
+    bytea data
   }
 ```
 
@@ -297,6 +302,7 @@ erDiagram
     int4 version
     timestamptz created_at
     timestamptz updated_at
+    timestamptz anonymized_at
   }
   evaluation_criteria {
     uuid id PK
