@@ -76,3 +76,14 @@ test('üretimde HTTPS ve SMTP ayarı olmadan açılmaz', () => {
   const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', APP_SECRET: 'gizli-deger'.repeat(5), APP_URL: 'http://ornek.test' };
   assert.throws(() => readConfig(env), (e: Error) => /SMTP_URL/.test(e.message) && /APP_URL/.test(e.message) && !e.message.includes('gizli-deger'));
 });
+
+test('istek sınırı kişi başınadır: aynı IP’deki iki kişi birbirini engellemez', async () => {
+  const limited = await startApp({ RATE_LIMIT_PER_MINUTE: '8' });
+  try {
+    const a = await limited.user(), b = await limited.user();
+    const codes: number[] = [];
+    for (let i = 0; i < 9; i++) codes.push((await a.client.get('/api/events')).status);
+    assert.equal(codes.at(-1), 429);
+    assert.equal((await b.client.get('/api/events')).status, 200);
+  } finally { await limited.close(); }
+});
