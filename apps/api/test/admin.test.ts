@@ -39,7 +39,7 @@ test('kullanıcı listesi sunucuda süzülür ve sayfalanır; arama metni SQL ol
 
 test('üniversite e-posta uzantısı panelden değiştirilebilir', async () => {
   const a = await admin();
-  assert.equal((await a.client.send('PUT', '/api/admin/settings', { studentEmailDomains: ['ogrenci.example.edu.tr'] })).status, 204);
+  assert.equal((await a.client.send('PUT', '/api/admin/settings', { studentEmailDomains: ['ogrenci.example.edu.tr'], retention: { transcriptMonths: 6, applicantMonths: 24, mailMonths: 6 } })).status, 204);
   assert.equal((await t.client().post('/api/auth/register', { email: `${unique()}@ogrenci.example.edu.tr`, fullName: 'Yeni Öğrenci' })).status, 202);
   assert.equal((await t.client().post('/api/auth/register', { email: `${unique()}@ogr.balikesir.edu.tr`, fullName: 'Yeni Öğrenci' })).status, 400);
   await t.db.deleteFrom('app_settings').execute();
