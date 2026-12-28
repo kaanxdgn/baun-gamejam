@@ -11,8 +11,8 @@ import { CriteriaEditor } from './event-config';
 type E = { e: ManagedEvent };
 const locked = (e: ManagedEvent) => e.status === 'archived';
 /** Ayarların yalnızca bir bölümünü değiştirir; kalanı olduğu gibi gönderilir. */
-async function saveSettings(e: ManagedEvent, part: Partial<ManagedEvent['settings']>, text: string) { await api('PUT', `/events/${e.id}/settings`, { ...e.settings, ...part }); await queryClient.invalidateQueries({ queryKey: ['event', e.id] }); toast(text); }
-const Locked = ({ e, children }: E & { children: ReactNode }) => <fieldset disabled={locked(e)}>{children}</fieldset>;
+export async function saveSettings(e: ManagedEvent, part: Partial<ManagedEvent['settings']>, text: string) { await api('PUT', `/events/${e.id}/settings`, { ...e.settings, ...part }); await queryClient.invalidateQueries({ queryKey: ['event', e.id] }); toast(text); }
+export const Locked = ({ e, children }: E & { children: ReactNode }) => <fieldset disabled={locked(e)}>{children}</fieldset>;
 
 export function TeamsTab({ e }: E) {
   const q = useQuery({ queryKey: ['teams-admin', e.id], queryFn: () => get<TeamAdmin>(`/events/${e.id}/teams-admin`) });

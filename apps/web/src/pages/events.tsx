@@ -1,4 +1,4 @@
-import { ASSIGNABLE_ROLES, assignRoleSchema, type AuditRow, createEventSchema, eventPhase, type EventStatus, type EventSummary, type ManagedEvent, type Page, PHASE_LABELS, ROLE_LABELS, type RoleRow, STATUS_LABELS, updateEventSchema } from '@gj/shared';
+import { ASSIGNABLE_ROLES, assignRoleSchema, type AuditRow, createEventSchema, eventPhase, type EventStatus, type EventSummary, type ManagedEvent, type Notice, type Page, PHASE_LABELS, ROLE_LABELS, type RoleRow, STATUS_LABELS, updateEventSchema } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -7,9 +7,12 @@ import { formatRange, fromInput, toInput } from '../lib/format';
 import { Field, FormError, Select, TextArea, useForm } from '../ui/form';
 import { Confirm, Empty, Failure, Loading, toast } from '../ui/parts';
 import { AuditTable } from './audit-table';
-import { Emails } from './emails';
 import { AttendanceTab, FeesTab, TrainingsTab } from './event-camp';
 import { JamAdminTab, JuryAdminTab, TeamsTab } from './event-jam';
+import { BudgetTab, ResourcesTab } from './event-budget';
+import { CertificatesTab } from './event-certificates';
+import { ReportsTab } from './event-reports';
+import { AnnouncementsTab, EmailsTab, MediaTab } from './event-social';
 import { ApplicationsTab, SelectionTab } from './event-applications';
 import { FormTab, ScoringTab, ThemeTab } from './event-config';
 import { MyApplications } from './my-applications';
@@ -26,14 +29,21 @@ export function MyEvents() {
   const joined = me!.roles.filter((r) => r.role === 'participant');
   return (
     <div className="wrap">
-      <div className="row row-between"><h1>Panelim</h1>{me!.isSystemAdmin && !creating && <button className="btn btn-main" onClick={() => setCreating(true)}>Etkinlik oluştur</button>}</div>
+      <div className="row row-between"><h1>Panelim</h1><div className="row">{(me!.isSystemAdmin || me!.roles.some((r) => r.role === 'organizer')) && <Link className="btn" to="/yillar">Yılları karşılaştır</Link>}{me!.isSystemAdmin && !creating && <button className="btn btn-main" onClick={() => setCreating(true)}>Etkinlik oluştur</button>}</div></div>
       {creating && <CreateEvent events={data} onClose={() => setCreating(false)} />}
+      <NewNotices />
       <MyApplications />
       {data.length > 0 && <section><h2>Görevli olduğun etkinlikler</h2><ul className="lines">{data.map((e) => <li key={e.id}><div><Link to={me!.isSystemAdmin || me!.roles.some((r) => r.eventId === e.id && r.role === 'organizer') ? `/panel/etkinlik/${e.id}` : `/kamp/${e.id}`}><b>{e.name} {e.year}</b></Link><span>{PHASE_LABELS[eventPhase(e)]}, {formatRange(e.applicationStartsAt, e.resultsAt)}</span></div><Status value={e.status} /></li>)}</ul></section>}
       {joined.length > 0 && <section><h2>Katıldığın etkinlikler</h2><ul className="lines">{joined.map((r) => <li key={r.role + r.eventId}><Link to={`/kamp/${r.eventId}`}><b>{r.eventName}</b></Link><span>Kamp alanını aç</span></li>)}</ul></section>}
       {!data.length && !me!.roles.length && !creating && <Empty title="Henüz bir etkinlikte yer almıyorsun"><p>Açık başvuruları görmek için <Link to="/">etkinliklere bak</Link>.</p></Empty>}
     </div>
   );
+}
+/** Panelin başında, okunmamış son bildirimler. */
+function NewNotices() {
+  const { data } = useQuery({ queryKey: ['notices', 1, true], queryFn: () => get<Page<Notice>>('/notifications?unread=1') });
+  if (!data?.items.length) return null;
+  return <section className="panel"><div className="row row-between"><h2>Yeni bildirimler</h2><Link to="/bildirimler">Hepsini gör</Link></div><ul className="lines">{data.items.slice(0, 3).map((n) => <li key={n.id}><div>{n.link ? <Link to={n.link}><b>{n.title}</b></Link> : <b>{n.title}</b>}<span>{n.body.split('\n')[0]}</span></div></li>)}</ul></section>;
 }
 function CreateEvent({ events, onClose }: { events: EventSummary[]; onClose: () => void }) {
   const navigate = useNavigate();
@@ -43,7 +53,14 @@ function CreateEvent({ events, onClose }: { events: EventSummary[]; onClose: () 
     <div className="row"><button className="btn btn-main" disabled={f.busy}>Etkinlik oluştur</button><button type="button" className="btn" onClick={onClose}>Vazgeç</button></div></form>;
 }
 
-const TABS = [['bilgiler', 'Bilgiler'], ['tema', 'Tema ve sayfa'], ['form', 'Başvuru formu'], ['puanlama', 'Puanlama ayarları'], ['basvurular', 'Başvurular'], ['secim', 'Seçim'], ['egitimler', 'Eğitimler'], ['devam', 'Devam durumu'], ['ucretler', 'Ücretler'], ['takimlar', 'Takımlar'], ['yarisma', 'Yarışma'], ['juri', 'Jüri ve sonuçlar'], ['gorevliler', 'Görevliler'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları']] as const;
+const GROUPS = [
+  ['Etkinlik', [['bilgiler', 'Bilgiler'], ['tema', 'Tema ve sayfa'], ['gorevliler', 'Görevliler'], ['kayitlar', 'İşlem kayıtları']]],
+  ['Başvuru', [['form', 'Başvuru formu'], ['puanlama', 'Puanlama ayarları'], ['basvurular', 'Başvurular'], ['secim', 'Seçim']]],
+  ['Eğitim kampı', [['egitimler', 'Eğitimler'], ['devam', 'Devam durumu'], ['ucretler', 'Ücretler']]],
+  ['Game Jam', [['takimlar', 'Takımlar'], ['yarisma', 'Yarışma'], ['juri', 'Jüri ve sonuçlar'], ['belgeler', 'Belgeler']]],
+  ['İletişim', [['duyurular', 'Duyurular'], ['epostalar', 'E-postalar'], ['medya', 'Paylaşımlar']]],
+  ['Organizasyon', [['butce', 'Sponsor ve bütçe'], ['kaynaklar', 'Kaynak ve görevler'], ['raporlar', 'Raporlar']]],
+] as const;
 export function ManageEvent() {
   const { eventId } = useParams();
   const [params, setParams] = useSearchParams();
@@ -57,8 +74,9 @@ export function ManageEvent() {
       <p>{PHASE_LABELS[eventPhase(e)]}. <Link to={`/etkinlik/${e.slug}`}>{e.status === 'draft' ? 'Sayfayı ön izle' : 'Etkinlik sayfasını aç'}</Link>{' '}<Link to={`/kamp/${e.id}`}>Kamp alanı</Link></p>
       {!e.canManage ? <p>Bu etkinlikteki görevin: {e.myRoles.map((r) => ROLE_LABELS[r].toLocaleLowerCase('tr')).join(', ')}. Etkinlik ayarlarını organizatörler yönetir.</p> : <>
         <StatusActions e={e} />
-        <nav className="tabs" aria-label="Etkinlik bölümleri">{TABS.map(([k, label]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{label}</button>)}</nav>
-        {tab === 'takimlar' ? <TeamsTab e={e} /> : tab === 'yarisma' ? <JamAdminTab e={e} /> : tab === 'juri' ? <JuryAdminTab e={e} /> : tab === 'egitimler' ? <TrainingsTab e={e} /> : tab === 'devam' ? <AttendanceTab e={e} /> : tab === 'ucretler' ? <FeesTab e={e} /> : tab === 'tema' ? <ThemeTab key={e.id} e={e} /> : tab === 'form' ? <FormTab e={e} /> : tab === 'puanlama' ? <ScoringTab e={e} /> : tab === 'basvurular' ? <ApplicationsTab e={e} /> : tab === 'secim' ? <SelectionTab e={e} /> : tab === 'epostalar' ? <Emails base={`/events/${e.id}`} /> : tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}
+        <div className="manage"><div className="side"><div className="side-select"><Select label="Bölüm" value={tab} onChange={(x) => setParams({ bolum: x.target.value })}>{GROUPS.map(([g, list]) => <optgroup key={g} label={g}>{list.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup>)}</Select></div>
+          <nav aria-label="Etkinlik bölümleri">{GROUPS.map(([g, list]) => <div key={g} role="group" aria-label={g}><b>{g}</b>{list.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</div>)}</nav></div><div className="manage-main">
+        {tab === 'duyurular' ? <AnnouncementsTab e={e} /> : tab === 'medya' ? <MediaTab e={e} /> : tab === 'belgeler' ? <CertificatesTab e={e} /> : tab === 'butce' ? <BudgetTab e={e} /> : tab === 'kaynaklar' ? <ResourcesTab e={e} /> : tab === 'raporlar' ? <ReportsTab e={e} /> : tab === 'takimlar' ? <TeamsTab e={e} /> : tab === 'yarisma' ? <JamAdminTab e={e} /> : tab === 'juri' ? <JuryAdminTab e={e} /> : tab === 'egitimler' ? <TrainingsTab e={e} /> : tab === 'devam' ? <AttendanceTab e={e} /> : tab === 'ucretler' ? <FeesTab e={e} /> : tab === 'tema' ? <ThemeTab key={e.id} e={e} /> : tab === 'form' ? <FormTab e={e} /> : tab === 'puanlama' ? <ScoringTab e={e} /> : tab === 'basvurular' ? <ApplicationsTab e={e} /> : tab === 'secim' ? <SelectionTab e={e} /> : tab === 'epostalar' ? <EmailsTab e={e} /> : tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}</div></div>
       </>}
     </div>
   );

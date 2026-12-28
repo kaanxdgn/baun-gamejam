@@ -54,9 +54,17 @@
 - **HTML5 oyunlar**: ZIP arka planda sınırlı boyut ve dosya sayısıyla açılır. Oyun, süreli imzalı adresten ve `sandbox` (CSP ve iframe, `allow-same-origin` yok) içinde çalışır; çerez, yerel depo, üst sayfa ve API'ye erişemez. İstenirse `GAMES_ORIGIN` ile ayrı alan adından sunulur.
 - **Jüri**: üye yalnızca kendi puanını görür, onaylanan değerlendirme kilitlenir. Takımda olan kişi kendi oyununu puanlayamaz. Eşitlikte ağırlığı en yüksek kriterden başlanarak bakılır, istenirse sıra paylaşılır. Kesinleşen sonuç değişmez.
 - **Halk oylaması**: etkinlik ve kişi başına tek satır (benzersiz kısıt); yeni oy eskisinin yerine geçer.
+- **Duyuru ve hatırlatma**: arka plan işleri satır kilidiyle çalışır, her bildirimin tekil anahtarı vardır; iki sunucu çalışsa da kişi aynı bildirimi bir kez alır. Önemli e-postaların uygulama içi karşılığı aynı transaction'da oluşur.
+- **Paylaşımlar**: dosya, kaydın görünürlük kuralından geçen adresten verilir. Gizlenen paylaşımın dosyası da kapanır (herkese açık olanlar tarayıcı önbelleğinde en fazla 5 dakika kalabilir). Kişi etiketi ve yorumları yalnızca üyeler görür; etiketlenen kişi etiketini kendisi kaldırır.
+- **Belgeler**: numara rastgeledir, sıradan tahmin edilemez. Düzenlenen belgenin içeriği tetikleyiciyle kilitlidir; yanlış belge iptal edilip yenisi düzenlenir. Doğrulama sayfası iptal gerekçesini göstermez.
+- **Bütçe**: eğitmen maliyeti elle girilmez, onaylı hakedişlerden gelir. Sponsorun söz verdiği tutar gelir sayılmaz; alınan para gelir kaydıyla girilir.
+- **Raporlar**: ekran, CSV, Excel ve PDF aynı tablo verisinden üretilir. Excel dosyası ek kütüphane olmadan yazılır, metinler formül olarak çalışmaz.
+- **Arşiv**: genel sayfa, yayımlanabilir alanları tek tek seçer. Öğrenci numarası, iletişim, not, transkript, ücret, sponsor tutarı ve kişisel devam oranı bu sorgularda yoktur.
 
 ## Bilinen sınırlılıklar
 
+- Videolar dönüştürülmez; yalnızca MP4/MOV kabul edilir ve en fazla 50 MB olabilir. Bazı telefonların HEVC videosu her tarayıcıda oynamayabilir.
+- Bildirimler anlık itme (push) değildir; açık sayfa 45 saniyede bir, canlı duvar 8 saniyede bir yenilenir.
 - Tarayıcı oyunları yerel depolama (`localStorage`) kullanamaz, bu yüzden oyun içi kayıt çalışmaz. Bu, izolasyonun bedelidir.
 - Yüklenen oyun ZIP'i en fazla 50 MB olabilir; daha büyük oyunlar bağlantıyla teslim edilir. Çalıştırılabilir dosyalarda virüs taraması yapılmaz, indirme yanında uyarı gösterilir.
 - QR kod, gerçekten sınıfta olmayan ama kodun canlı görüntüsünü alan birini ayırt edemez; kısa süre bunu zorlaştırır, tamamen önlemez.

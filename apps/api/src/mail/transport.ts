@@ -10,7 +10,8 @@ export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
 export function createMailTransport(config: Config): MailTransport {
   if (config.SMTP_URL) {
     const smtp = createTransport(config.SMTP_URL, { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } as object);
-    return { send: async (m) => void (await smtp.sendMail({ from: config.MAIL_FROM, ...m })) };
+    // example.com gibi ayrılmış alan adları kimseye ait değildir; örnek hesaplara posta gönderip geri dönen iletiler üretilmez.
+    return { send: async (m) => void (/@([\w-]+\.)*example\.(com|org|net)$/i.test(m.to) || await smtp.sendMail({ from: config.MAIL_FROM, ...m })) };
   }
   // Yalnızca geliştirme ve test: readConfig üretimde SMTP_URL ister.
   const dir = join(API_ROOT, 'var', 'mail');

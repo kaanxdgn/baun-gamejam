@@ -26,11 +26,15 @@ import { AccessGuard } from './common/access.guard';
 import { PersonThrottlerGuard, throttlers } from './common/throttle.guard';
 import { ErrorFilter } from './common/error.filter';
 import { API_ROOT, CONFIG, type Config } from './config';
+import { CertificatesController } from './certificates/certificates.controller';
+import { CertificatesService, CertificateWorker } from './certificates/certificates.service';
 import { createDatabase, DATABASE, type Database } from './db/database';
 import { EventConfigController } from './events/config.controller';
 import { EventConfigService } from './events/config.service';
 import { EventsController } from './events/events.controller';
 import { EventsService } from './events/events.service';
+import { FinanceController } from './finance/finance.controller';
+import { FinanceService } from './finance/finance.service';
 import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
 import { GamesService, Html5Worker } from './jam/games.service';
@@ -40,6 +44,13 @@ import { JamService } from './jam/jam.service';
 import { JuryService } from './jam/jury.service';
 import { TeamsService } from './jam/teams.service';
 import { MailWorker } from './mail/mail.worker';
+import { MediaController } from './media/media.controller';
+import { MediaService } from './media/media.service';
+import { NoticesController } from './notices/notices.controller';
+import { NoticesService } from './notices/notices.service';
+import { AnnouncementWorker, ReminderWorker } from './notices/notices.worker';
+import { ReportsController } from './reports/reports.controller';
+import { ReportsService } from './reports/reports.service';
 import { AttendanceService, AttendanceWorker } from './training/attendance.service';
 import { FeesService } from './training/fees.service';
 import { AttendanceController, FeesController, TrainingController } from './training/training.controller';
@@ -82,6 +93,16 @@ class ApplicationsModule {}
 class TrainingModule {}
 @Module({ imports: [FilesModule], controllers: [TeamsController, TeamSpaceController, GamesController, JuryController], providers: [TeamsService, JamService, GamesService, JuryService, Html5Worker] })
 class JamModule {}
+@Module({ controllers: [NoticesController], providers: [NoticesService, AnnouncementWorker, ReminderWorker] })
+class NoticesModule {}
+@Module({ imports: [FilesModule], controllers: [MediaController], providers: [MediaService] })
+class MediaModule {}
+@Module({ controllers: [CertificatesController], providers: [CertificatesService, CertificateWorker] })
+class CertificatesModule {}
+@Module({ imports: [FilesModule], controllers: [FinanceController], providers: [FinanceService], exports: [FinanceService] })
+class FinanceModule {}
+@Module({ imports: [FinanceModule], controllers: [ReportsController], providers: [ReportsService] })
+class ReportsModule {}
 @Module({ providers: [MailWorker] })
 class MailModule {}
 
@@ -90,7 +111,7 @@ export class AppModule {
   static with(config: Config, transport?: MailTransport): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot(throttlers(config.RATE_LIMIT_PER_MINUTE)), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, JamModule, FilesModule, MailModule],
+      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot(throttlers(config.RATE_LIMIT_PER_MINUTE)), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, JamModule, FilesModule, MailModule, NoticesModule, MediaModule, CertificatesModule, FinanceModule, ReportsModule],
       controllers: [HealthController],
       providers: [
         { provide: APP_GUARD, useClass: PersonThrottlerGuard },
@@ -108,7 +129,7 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
   app.disable('x-powered-by');
   app.use(helmet({
     contentSecurityPolicy: { useDefaults: false, directives: {
-      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
+      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], mediaSrc: ["'self'", 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
       frameSrc: [`${config.GAMES_ORIGIN ?? new URL(config.APP_URL).origin}${PLAY_PREFIX}/`], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
     } },
     hsts: config.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true } : false,

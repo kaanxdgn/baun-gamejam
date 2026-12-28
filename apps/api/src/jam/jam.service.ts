@@ -22,13 +22,15 @@ export class JamService {
     const e = await this.db.selectFrom('events').select(['rules', 'jam_starts_at', 'jam_ends_at', 'results_at']).where('id', '=', eventId).executeTakeFirst();
     if (!e) throw forbidden();
     const manages = isOrganizer(auth, eventId);
-    const [theme, reveal, mine, ext] = await Promise.all([
+    const [theme, reveal, mine, ext, food] = await Promise.all([
       this.db.selectFrom('jam_themes').selectAll().where('event_id', '=', eventId).$if(!manages, (q) => q.where('reveal_at', '<=', sql<Date>`now()`)).executeTakeFirst(),
       this.db.selectFrom('jam_themes').select('reveal_at').where('event_id', '=', eventId).executeTakeFirst(),
       this.db.selectFrom('team_members').select('team_id').where('event_id', '=', eventId).where('user_id', '=', auth.userId).where('left_at', 'is', null).executeTakeFirst(),
       this.db.selectFrom('deadline_extensions as x').leftJoin('teams as t', 't.id', 'x.team_id').select(['x.team_id', 't.name', 'x.old_deadline', 'x.new_deadline', 'x.reason']).where('x.event_id', '=', eventId).orderBy('x.created_at', 'desc').execute(),
+      this.db.selectFrom('catering_plans').select(['title', 'served_at', 'notes']).where('event_id', '=', eventId).where('served_at', '>=', new Date(Date.now() - 6 * 3600_000)).orderBy('served_at').limit(30).execute(),
     ]);
     return {
+      catering: food.map((f) => ({ title: f.title, servedAt: f.served_at.toISOString(), notes: f.notes })),
       serverNow: new Date().toISOString(), startsAt: e.jam_starts_at?.toISOString() ?? null, endsAt: e.jam_ends_at?.toISOString() ?? null, resultsAt: e.results_at?.toISOString() ?? null, rules: e.rules,
       theme: theme ? { title: theme.title, description: theme.description, revealAt: theme.reveal_at.toISOString(), revealed: theme.reveal_at.getTime() <= Date.now() } : null, revealAt: reveal?.reveal_at.toISOString() ?? null,
       myTeamId: mine?.team_id ?? null, myDeadline: mine ? ((await deadlineOf(this.db, mine.team_id))?.toISOString() ?? null) : null,

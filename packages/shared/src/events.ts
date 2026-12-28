@@ -1,4 +1,5 @@
 import type { EventSettings } from './event-config';
+import type { EventRecord, PublicSponsor } from './social';
 import { z } from 'zod';
 import { blankToNull, email, phone, uuid, type Role } from './common';
 
@@ -82,7 +83,7 @@ export interface PublicEvent extends EventSummary {
   description: string; rules: string; contactEmail: string | null; contactPhone: string | null;
   faqs: { question: string; answer: string }[];
   people: { fullName: string; role: Role }[];
-  jamTheme: { title: string; description: string } | null; gameCount: number; resultsPublished: boolean;
+  jamTheme: { title: string; description: string } | null; gameCount: number; resultsPublished: boolean; sponsors: PublicSponsor[]; record: EventRecord;
 }
 export interface ManagedEvent extends EventSummary {
   description: string; rules: string; contactEmail: string | null; contactPhone: string | null; version: number; settings: EventSettings; faqs: { question: string; answer: string }[];

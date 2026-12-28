@@ -85,3 +85,29 @@ export function inspectBuild(data: Buffer, html5: boolean) {
   if (entries.some((e) => LAUNCHERS.test(e))) throw reject('file', 'ZIP içinde betik veya kurulum dosyası olamaz');
   if (html5 && !entries.some((e) => /(^|\/)index\.html$/i.test(e))) throw reject('file', 'Tarayıcıda oynanacak oyunun ZIP dosyasında index.html olmalı');
 }
+
+/**
+ * MP4 değilse null döner. Konum, cihaz ve çekim bilgisi taşıyan kutuların (udta, meta, uuid) türü "free" yapılır ve içeriği sıfırlanır.
+ * Boyut değişmediği için videonun iç adresleri bozulmaz.
+ */
+export function cleanVideo(source: Buffer): Buffer | null {
+  if (source.length < 16 || source.toString('latin1', 4, 8) !== 'ftyp' || /^(hei|hev|avi|mif|msf)/.test(source.toString('latin1', 8, 12))) return null;
+  const data = Buffer.from(source);
+  let movie = false;
+  const walk = (from: number, to: number, depth: number) => {
+    for (let at = from; at + 8 <= to;) {
+      const type = data.toString('latin1', at + 4, at + 8);
+      let size = data.readUInt32BE(at), head = 8;
+      if (size === 1) { if (at + 16 > to) throw reject('file', 'Video bozuk veya okunamıyor'); size = Number(data.readBigUInt64BE(at + 8)); head = 16; }
+      if (size === 0) size = to - at;
+      if (size < head || at + size > to) throw reject('file', 'Video bozuk veya okunamıyor');
+      if (type === 'moov') movie = true;
+      if (type === 'udta' || type === 'meta' || type === 'uuid') { data.write('free', at + 4, 'latin1'); data.fill(0, at + head, at + size); }
+      else if (depth < 4 && (type === 'moov' || type === 'trak' || type === 'mdia')) walk(at + head, at + size, depth + 1);
+      at += size;
+    }
+  };
+  walk(0, data.length, 0);
+  if (!movie) throw reject('file', 'Video bozuk veya okunamıyor');
+  return data;
+}

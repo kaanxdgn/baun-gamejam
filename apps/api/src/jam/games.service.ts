@@ -59,7 +59,7 @@ export class GamesService {
   async space(auth: Auth, eventId: string, teamId: string): Promise<TeamSpace> {
     const { team, isMember, manages } = await this.jam.canSee(auth, eventId, teamId);
     const game = await this.db.selectFrom('games').selectAll().where('team_id', '=', teamId).executeTakeFirst();
-    const [summaries, tasks, devlogs, support, creative, infos, subs, deadline, e] = await Promise.all([
+    const [summaries, tasks, devlogs, support, creative, infos, subs, deadline, e, place, gear] = await Promise.all([
       teamSummaries(this.db, eventId),
       this.db.selectFrom('team_tasks as t').leftJoin('users as u', 'u.id', 't.assignee_id').select(['t.id', 't.title', 't.description', 't.assignee_id as assigneeId', 'u.full_name as assignee', 't.status']).where('t.team_id', '=', teamId).orderBy('t.created_at').execute(),
       this.db.selectFrom('devlogs as d').innerJoin('users as u', 'u.id', 'd.author_id').select(['d.id', 'd.title', 'd.body', 'd.author_id', 'd.created_at', 'u.full_name']).where('d.team_id', '=', teamId).orderBy('d.created_at', 'desc').limit(200).execute(),
@@ -68,9 +68,12 @@ export class GamesService {
       isMember ? this.teams.teamCreative(eventId, teamId) : [],
       gameInfos(this.db, game ? [game] : []), submissionsOf(this.db, game ? [game.id] : []), deadlineOf(this.db, teamId),
       this.db.selectFrom('events').select(['jam_starts_at', 'status', 'results_at', 'results_finalized_at']).where('id', '=', eventId).executeTakeFirstOrThrow(),
+      this.db.selectFrom('workspaces').select('name').where('team_id', '=', teamId).executeTakeFirst(),
+      this.db.selectFrom('equipment_allocations as a').innerJoin('equipment as q', 'q.id', 'a.equipment_id').select(['q.name', 'q.serial_no']).where('a.team_id', '=', teamId).where('a.returned_at', 'is', null).orderBy('q.name').execute(),
     ]);
     const now = Date.now();
     return {
+      workspace: place?.name ?? null, equipment: gear.map((g) => g.name + (g.serial_no ? ` (${g.serial_no})` : '')),
       ...summaries.find((t) => t.id === teamId)!, eventId, isMember, manages, repoUrl: team.repo_url, creative, tasks, support,
       devlogs: devlogs.map((d) => ({ id: d.id, title: d.title, body: d.body, author: d.full_name, mine: d.author_id === auth.userId, createdAt: d.created_at.toISOString() })),
       game: infos[0] ?? null, submissions: subs.map(({ gameId: _g, fileId: _f, ...s }) => s), deadline: deadline?.toISOString() ?? null,
