@@ -2,7 +2,7 @@
 
 Bu dosya `npm run docs:matrix` ile koddan üretilir, elle düzenlenmez.
 
-Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 56 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
+Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkinliğin organizatörü 101 etkinlik uç noktasının hiçbirine erişemez. Kuralı tanımlanmamış uç nokta herkese kapalıdır.
 
 | Yöntem | Adres | Ziyaretçi | Rolsüz hesap | Sistem yöneticisi | Organizatör | Eğitmen | Yardımcı eğitmen | Jüri | Katılımcı | Başvuru sahibi |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -102,6 +102,58 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 | POST | `/api/events/:eventId/earnings/:earningId/approve` |  |  | ✓ | ✓ |  |  |  |  |  |
 | POST | `/api/events/:eventId/earnings/:earningId/payment` |  |  | ✓ | ✓ |  |  |  |  |  |
 | POST | `/api/events/:eventId/earnings/:earningId/adjust` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/my-creative` |  |  |  |  |  |  |  | ✓ |  |
+| PUT | `/api/events/:eventId/my-creative` |  |  |  |  |  |  |  | ✓ |  |
+| GET | `/api/events/:eventId/creative-progress` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/leave` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/participants/:userId/remove` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/teams` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| GET | `/api/events/:eventId/teams-admin` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/teams-generate` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/teams-apply` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/teams-move` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/teams` |  |  | ✓ | ✓ |  |  |  |  |  |
+| DELETE | `/api/events/:eventId/teams/:teamId` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/jam` |  |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| PUT | `/api/events/:eventId/jam-theme` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/extensions` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/jam-progress` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/support` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| PATCH | `/api/events/:eventId/support/:requestId` |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| GET | `/api/events/:eventId/teams/:teamId` |  |  | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |
+| PATCH | `/api/events/:eventId/teams/:teamId` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/logo` |  |  |  |  |  |  |  | ✓ |  |
+| PUT | `/api/events/:eventId/teams/:teamId/members/:memberId` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/tasks` |  |  |  |  |  |  |  | ✓ |  |
+| PUT | `/api/events/:eventId/teams/:teamId/tasks/:taskId` |  |  |  |  |  |  |  | ✓ |  |
+| DELETE | `/api/events/:eventId/teams/:teamId/tasks/:taskId` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/devlogs` |  |  |  |  |  |  |  | ✓ |  |
+| DELETE | `/api/events/:eventId/teams/:teamId/devlogs/:devlogId` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/support` |  |  |  |  |  |  |  | ✓ |  |
+| PUT | `/api/events/:eventId/teams/:teamId/game` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/game/cover` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/game/screenshots` |  |  |  |  |  |  |  | ✓ |  |
+| DELETE | `/api/events/:eventId/teams/:teamId/game/screenshots/:fileId` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/submissions` |  |  |  |  |  |  |  | ✓ |  |
+| POST | `/api/events/:eventId/teams/:teamId/submissions/:submissionId/final` |  |  |  |  |  |  |  | ✓ |  |
+| PUT | `/api/events/:eventId/games/:gameId/published` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/submissions/:submissionId/file` |  |  | ✓ | ✓ |  |  | ✓ | ✓ |  |
+| GET | `/api/events/:eventId/submissions/:submissionId/play` |  |  | ✓ | ✓ |  |  | ✓ | ✓ |  |
+| GET | `/api/public/events/:slug/games` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/events/:slug/games/:gameSlug` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/games/:gameId/file` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/games/:gameId/play` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/events/:slug/results` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/public/events/:slug/vote` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST | `/api/events/:eventId/vote` |  | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET | `/api/events/:eventId/jury/games` |  |  |  |  |  |  | ✓ |  |  |
+| GET | `/api/events/:eventId/jury/games/:gameId` |  |  |  |  |  |  | ✓ |  |  |
+| PUT | `/api/events/:eventId/jury/games/:gameId` |  |  |  |  |  |  | ✓ |  |  |
+| GET | `/api/events/:eventId/jury-progress` |  |  | ✓ | ✓ |  |  |  |  |  |
+| GET | `/api/events/:eventId/results` |  |  | ✓ | ✓ |  |  |  |  |  |
+| PUT | `/api/events/:eventId/awards` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/results` |  |  | ✓ | ✓ |  |  |  |  |  |
+| POST | `/api/events/:eventId/results/finalize` |  |  | ✓ | ✓ |  |  |  |  |  |
 
 ## Matriste görünmeyen ek kurallar
 

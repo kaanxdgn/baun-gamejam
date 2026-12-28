@@ -16,6 +16,8 @@ Gerekenler: Node.js 22.12 veya üstü, Docker Desktop (veya PostgreSQL 16).
 
 Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyası olarak yazılır.
 
+Canlıda tarayıcı oyunlarını ayrı bir alan adından sunmak için `GAMES_ORIGIN` ayarlanabilir. Boşsa oyunlar aynı adresten, yalıtılmış olarak çalışır.
+
 ## Demo hesapları
 
 Şifre hepsinde `.env` içindeki `SEED_PASSWORD` değeridir. Kişiler uydurmadır.
@@ -23,7 +25,7 @@ Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyas
 | Hesap | Görev |
 |---|---|
 | yonetici@example.com | Sistem yöneticisi |
-| organizator@example.com | Kış ve İlk Adım etkinliklerinde organizatör |
+| organizator@example.com | Kış, Mini Jam ve İlk Adım etkinliklerinde organizatör |
 | organizator2@example.com | Güz ve İlk Adım'da organizatör, Kış'ta jüri |
 | egitmen@example.com, egitmen2@example.com | Eğitmen |
 | yardimci@example.com | Yardımcı eğitmen |
@@ -32,6 +34,8 @@ Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyas
 | ogrenci1@ogrenci.example.com | Başvurusu olmayan öğrenci; başvuru formu bununla denenir |
 | ogrenci2 ile ogrenci16 arası, @ogrenci.example.com | Kış etkinliğine başvurmuş öğrenciler |
 | kampci1 ile kampci23 arası, @ogrenci.example.com | Güz kampının katılımcıları |
+
+Örnek etkinlikler: **Kış Game Jam** (başvuru açık), **Güz Oyun Kampı** (eğitim sürüyor, takımlar kurulmadı), **Mini Jam** (jüri ve halk oylaması sürüyor), **İlk Adım Game Jam** (arşivlenmiş, sonuçları yayında).
 
 ## Komutlar
 
