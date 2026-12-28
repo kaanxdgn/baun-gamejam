@@ -221,7 +221,7 @@ async function jam(trx: Trx, eventId: string, kind: 'judging' | 'finished', ids:
   for (const [j, jury] of [ids.juri, ids.juri2].entries()) for (const [i, game] of gameIds.entries()) {
     if (kind === 'judging' && (j === 1 || i > 2)) continue;
     const { id } = await trx.insertInto('jury_evaluations').values({ event_id: eventId, game_id: game, jury_id: jury, feedback: 'Fikir net ve kontroller tepkili. Öğretici bölüm biraz daha kısa olabilir.' }).returning('id').executeTakeFirstOrThrow();
-    await trx.insertInto('jury_scores').values(criteria.map((c, k) => ({ evaluation_id: id, event_id: eventId, criterion_id: c.id, score: 5 + ((i * 3 + k * 2 + j) % 6) }))).execute();
+    await trx.insertInto('jury_scores').values(criteria.map((c, k) => ({ evaluation_id: id, event_id: eventId, criterion_id: c.id, score: [7, 6, 9, 5, 8, 4, 7, 6][i] + ((i * k + j) % 3) - 1 }))).execute();
     await trx.updateTable('jury_evaluations').set({ status: 'submitted', submitted_at: new Date(ends.getTime() + 86_400_000) }).where('id', '=', id).execute();
   }
   if (kind === 'judging') {
