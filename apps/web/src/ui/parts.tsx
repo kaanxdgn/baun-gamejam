@@ -1,3 +1,4 @@
+import { COUNT_LIMIT } from '@gj/shared';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { errorText } from '../lib/api';
 import { TextArea } from './form';
@@ -44,5 +45,5 @@ export function Confirm({ title, children, action, danger, needsReason, onConfir
 }
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  return <nav className="pager" aria-label="Sayfalar"><span>{total} kayıt, sayfa {page}/{pages}</span><button className="btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button><button className="btn" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</button></nav>;
+  return <nav className="pager" aria-label="Sayfalar"><span>{total > COUNT_LIMIT ? '10.000+ kayıt' : `${total} kayıt, sayfa ${page}/${pages}`}</span><button className="btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button><button className="btn" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</button></nav>;
 }

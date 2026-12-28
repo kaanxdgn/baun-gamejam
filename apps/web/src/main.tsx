@@ -32,6 +32,7 @@ const router = createBrowserRouter([{
     { path: '/etkinlik/:slug', element: page(() => import('./pages/event-public'), 'EventPublic') },
     { path: '/etkinlik/:slug/oyun/:gameSlug', element: page(() => import('./pages/game'), 'GamePage') },
     { path: '/etkinlik/:slug/galeri', element: page(gallery, 'Gallery') }, { path: '/etkinlik/:slug/duvar', element: page(gallery, 'Wall') },
+    { path: '/gizlilik', element: page(() => import('./pages/privacy'), 'Privacy') },
     { path: '/arsiv', element: page(() => import('./pages/archive'), 'Archive') }, { path: '/belge', element: page(certificates, 'VerifyCertificate') }, { path: '/belge/:serial', element: page(certificates, 'VerifyCertificate') },
     { path: '/giris', element: page(auth, 'Login') }, { path: '/kayit', element: page(auth, 'Register') }, { path: '/sifremi-unuttum', element: page(auth, 'Forgot') },
     { path: '/hesap-etkinlestir', element: page(auth, 'Activate') }, { path: '/sifre-yenile', element: page(auth, 'ResetPassword') },

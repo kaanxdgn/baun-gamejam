@@ -37,7 +37,7 @@ export function Shell() {
         </nav>
       </header>
       <main id="icerik" tabIndex={-1}><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
-      <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link></footer>
+      <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link> <Link to="/gizlilik">Gizlilik</Link></footer>
       <Toasts />
     </>
   );
