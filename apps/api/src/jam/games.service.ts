@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
@@ -195,7 +196,16 @@ export class GamesService {
   async playPrivate(auth: Auth, eventId: string, submissionId: string) {
     const s = await this.privateSubmission(auth, eventId, submissionId);
     if (s.html5_status !== 'ready') throw conflict('not_ready', 'Bu sürüm tarayıcıda oynanmaya hazır değil.');
-    return { url: playUrl(this.config, s.id) };
+    return this.play(s.id, s.build_file_id);
+  }
+  /** Açılmış oyun klasörü disk sıfırlandığı için yoksa ZIP yeniden açılır. */
+  private async play(id: string, fileId: string | null) {
+    const target = join(this.files.root, 'games', id);
+    if (!existsSync(join(target, 'index.html')) && fileId) {
+      const f = await this.db.selectFrom('files').select('storage_key').where('id', '=', fileId).executeTakeFirstOrThrow();
+      await extractHtml5(await this.files.local(f.storage_key), target);
+    }
+    return { url: playUrl(this.config, id) };
   }
 
   // ---- Herkese açık sayfalar ----
@@ -232,7 +242,7 @@ export class GamesService {
   async playPublic(gameId: string) {
     const s = await this.publicSubmission(gameId);
     if (s.html5 !== 'ready') throw notFound('Bu oyun tarayıcıda oynanamıyor.');
-    return { url: playUrl(this.config, s.id) };
+    return this.play(s.id, s.fileId);
   }
 }
 
@@ -246,7 +256,7 @@ export class Html5Worker extends IntervalWorker {
     for (const r of rows) {
       const target = join(this.files.root, 'games', r.id);
       let error: string | null = null;
-      try { await extractHtml5(join(this.files.root, r.storage_key), target); }
+      try { await extractHtml5(await this.files.local(r.storage_key), target); }
       catch (e) { error = e instanceof Html5Error ? e.message : 'Oyun açılamadı'; if (!(e instanceof Html5Error)) this.log.error(`HTML5 ${r.id}: ${(e as Error).message}`); await rm(target, { recursive: true, force: true }); }
       await this.db.updateTable('game_submissions').set({ html5_status: error ? 'failed' : 'ready', html5_error: error }).where('id', '=', r.id).execute();
     }

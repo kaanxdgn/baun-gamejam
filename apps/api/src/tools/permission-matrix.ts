@@ -29,6 +29,12 @@ ${lines.join('\n')}
 - Etkinliği arşivden yalnızca sistem yöneticisi, gerekçe yazarak çıkarır.
 - Taslak etkinliğin sayfasını yalnızca organizatörü ve sistem yöneticisi görür; diğerleri "bulunamadı" yanıtı alır.
 - Sistem yöneticisi kendi hesabını kapatamaz ve kendi yetkisini değiştiremez.
+- Transkripti yalnızca o etkinliğin organizatörü ve sahibi indirir.
+- Eğitmen yalnızca atandığı eğitimin materyalini, yoklamasını ve sorularını yönetir; yalnızca kendi hakedişini görür.
+- Kişi kendi hakedişini onaylayamaz.
+- Takım alanına yalnızca güncel üyeler girer; ayrılan üyenin erişimi hemen biter.
+- Jüri yalnızca kendi puanını görür ve değiştirir, onayladıktan sonra değiştiremez.
+- Hesabını silmek isteyen kişi şifresini yazar; organizatör, sistem yöneticisi ve hakedişi olan kişi kendi silemez.
 - \`GET /api/events\` yalnızca kişinin görevli olduğu etkinlikleri döndürür.
 `;
 writeFileSync(resolve(API_ROOT, '../../docs/yetki-matrisi.md'), doc);

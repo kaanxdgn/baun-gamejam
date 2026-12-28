@@ -2,6 +2,8 @@
 
 React, NestJS ve PostgreSQL ile yazılan dönem projesi. Hangi maddenin bittiği [gereksinim takibinde](docs/gereksinim-takibi.md) yazar.
 
+Canlı adres: henüz yayınlanmadı. Yayınlama adımları: [canlıya alma](docs/canliya-alma.md)
+
 ## Kurulum
 
 Gerekenler: Node.js 22.12 veya üstü, Docker Desktop (veya PostgreSQL 16).
@@ -44,7 +46,10 @@ Canlıda tarayıcı oyunlarını ayrı bir alan adından sunmak için `GAMES_ORI
 | `npm test` | API testleri. `TEST_DATABASE_URL` veritabanını siler ve yeniden kurar |
 | `npm run test:e2e` | Tarayıcı testleri. İlk seferde `npx playwright install chromium` gerekir |
 | `npm run typecheck` | Tip kontrolü |
-| `npm run docs:matrix`, `npm run docs:er` | Yetki matrisini ve ER diyagramını koddan üretir |
+| `npm run perf` | Yük testi. Test veritabanını siler, `docs/performans-raporu.md` dosyasını günceller |
+| `npm run backup`, `npm run restore` | Yedek alır, boş veritabanına geri yükler ([ayrıntı](docs/yedekleme.md)) |
+| `npm run build`, `npm start` | Üretim için derler; tabloları günceller ve sunucuyu açar |
+| `npm run docs:matrix`, `docs:er`, `docs:api`, `docs:tests` | Yetki matrisini, ER diyagramını, API belgesini ve test raporunu üretir |
 | `npm run db:types` | Migrasyondan sonra veritabanı tiplerini yeniler |
 | `npm audit` | Bağımlılık açığı kontrolü |
 
@@ -54,4 +59,13 @@ Test raporları `reports/` klasörüne yazılır.
 
 ## Belgeler
 
-[Mimari ve teknoloji gerekçeleri](docs/mimari.md), [ER diyagramı](docs/er-diyagrami.md), [Yetki matrisi](docs/yetki-matrisi.md), [Gereksinim takibi](docs/gereksinim-takibi.md)
+- [Mimari, teknoloji gerekçeleri ve bilinen sınırlılıklar](docs/mimari.md)
+- [ER diyagramı](docs/er-diyagrami.md)
+- [Yetki matrisi](docs/yetki-matrisi.md)
+- [API belgesi](docs/api.md) ve [OpenAPI dosyası](docs/openapi.json)
+- [Tehdit analizi](docs/tehdit-analizi.md) ve [güvenlik raporu](docs/guvenlik-raporu.md)
+- [Test raporu](docs/test-raporu.md) ve [performans raporu](docs/performans-raporu.md)
+- [Yedekleme](docs/yedekleme.md) ve [veri saklama politikası](docs/veri-saklama.md)
+- [Canlıya alma](docs/canliya-alma.md)
+- [Sürüm notları](docs/surum-notlari.md)
+- [Gereksinim takibi](docs/gereksinim-takibi.md)

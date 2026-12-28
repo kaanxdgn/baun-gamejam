@@ -1,5 +1,7 @@
-import { type Me, profileSchema, ROLE_LABELS, type SessionInfo } from '@gj/shared';
+import { deleteAccountSchema, type Me, profileSchema, ROLE_LABELS, type SessionInfo } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router';
 import { api, errorText, get, reloadMe, useMe } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Field, FormError, TextArea, useForm } from '../ui/form';
@@ -21,9 +23,16 @@ function Loaded({ me }: { me: Me }) {
         <section><h2>Rollerim</h2>{me.roles.length ? <ul className="lines">{me.roles.map((r) => <li key={r.role + r.eventId}><b>{ROLE_LABELS[r.role]}</b><span>{r.eventName ?? 'Bütün sistem'}</span></li>)}</ul> : <p>Henüz bir etkinlikte görevin yok.</p>}</section>
         <section><h2>Şifre</h2><ChangePasswordForm onDone={() => sessions.refetch()} /></section>
         <section><h2>Açık oturumlar</h2>{sessions.error ? <Failure error={sessions.error} retry={sessions.refetch} /> : !sessions.data ? <Loading /> : <ul className="lines">{sessions.data.map((s) => <li key={s.id}><div><b>{device(s.userAgent)}</b><span>Son kullanım {formatDateTime(s.lastSeenAt)}</span></div>{s.current ? <span>Bu cihaz</span> : <button className="btn" onClick={() => close(s.id)}>Oturumu kapat</button>}</li>)}</ul>}</section>
+        <Privacy />
       </div>
     </div>
   );
+}
+function Privacy() {
+  const [asking, setAsking] = useState(false);
+  const f = useForm({ password: '' }, deleteAccountSchema, async (d) => { await api('POST', '/my-data/delete-account', d); location.assign('/'); });
+  return <section><h2>Verilerim</h2><p>Hakkında tuttuğumuz her şeyi indirebilir veya hesabını kalıcı olarak silebilirsin. <Link to="/gizlilik">Neyi neden saklıyoruz?</Link></p><div className="row"><a className="btn" href="/api/my-data">Verilerimi indir</a>{!asking && <button className="btn" onClick={() => setAsking(true)}>Hesabımı sil</button>}</div>
+    {asking && <form className="panel" onSubmit={f.submit} noValidate><p>Adın, iletişim bilgilerin, başvuruların, transkriptin ve paylaşımların silinir. Süren etkinliklerden ayrılırsın. Bu işlem geri alınamaz.</p><Field label="Onaylamak için şifreni yaz" type="password" autoComplete="current-password" {...f.field('password')} /><FormError>{f.failure}</FormError><div className="row"><button className="btn btn-danger" disabled={f.busy}>Hesabımı kalıcı olarak sil</button><button type="button" className="btn" onClick={() => setAsking(false)}>Vazgeç</button></div></form>}</section>;
 }
 function device(ua: string | null) {
   if (!ua) return 'Bilinmeyen cihaz';

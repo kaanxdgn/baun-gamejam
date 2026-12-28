@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { CERTIFICATE_KINDS, type CertificateKind, DEFAULT_FIELDS, type EventRole, type Role } from '@gj/shared';
 import { sql } from 'kysely';
@@ -9,7 +9,7 @@ import { hashPassword } from '../common/crypto';
 import { API_ROOT, type Config, loadEnvFile } from '../config';
 import { notify } from '../mail/notices';
 import { readCriteria, writeFields } from '../events/config.service';
-import { createDatabase, type Trx } from './database';
+import { createDatabase, type Database, type Trx } from './database';
 import { buildTeams } from '../jam/team-builder';
 import { evaluationTotals } from '../jam/games.service';
 import { rankGames } from '../jam/ranking';
@@ -57,12 +57,12 @@ export async function seed(url: string, password: string) {
       const open = await event(trx, ids.yonetici, {
         slug: `kis-game-jam-${year + 1}`, name: 'Kış Game Jam', year: year + 1, tagline: 'Beş günlük eğitim, 48 saatlik geliştirme',
         description: 'Oyun geliştirmeye yeni başlayanlar ve bir oyunu baştan sona bitirmek isteyenler için hazırlanan kamp ve yarışma. Eğitimlerde oyun motoru, bölüm tasarımı ve piksel sanatı işlenir; ardından takımlar 48 saat boyunca kendi oyununu geliştirir.',
-        days: [-6, 12, 18, 26, 31, 32, 34, 36], programmers: 16, designers: 8, colors: ['#5b2a86', '#ff8f5e', '#fbf7ff', '#22113a'],
+        days: [-6, 40, 46, 54, 59, 60, 62, 64], programmers: 16, designers: 8, colors: ['#5b2a86', '#ff8f5e', '#fbf7ff', '#22113a'],
       });
       const running = await event(trx, ids.yonetici, {
         slug: `guz-oyun-kampi-${year}`, name: 'Güz Oyun Kampı', year, tagline: 'Eğitim kampı devam ediyor',
         description: 'Programcı ve tasarımcıların birlikte çalıştığı güz dönemi kampı. Eğitimler tamamlandığında karma takımlar kurulur ve Game Jam başlar.',
-        days: [-40, -20, -14, -2, 4, 5, 7, 9], programmers: 16, designers: 8, colors: ['#0b6e4f', '#f2c14e', '#f6fbf4', '#10291f'],
+        days: [-40, -20, -14, -2, 26, 27, 29, 31], programmers: 16, designers: 8, colors: ['#0b6e4f', '#f2c14e', '#f6fbf4', '#10291f'],
       });
       const done = await event(trx, ids.yonetici, {
         slug: `ilk-adim-game-jam-${year - 1}`, name: 'İlk Adım Game Jam', year: year - 1, tagline: 'Sekiz takım, sekiz oyun',
@@ -73,7 +73,7 @@ export async function seed(url: string, password: string) {
       const mini = await event(trx, ids.yonetici, {
         slug: `mini-jam-${year}`, name: 'Mini Jam', year, tagline: 'Oyunlar teslim edildi, jüri değerlendiriyor',
         description: 'Hafta sonuna sığan küçük yarışma. Teslim edilen oyunları tarayıcıda oynayabilir ve favorine oy verebilirsin.',
-        days: [-60, -50, -45, -40, -36, -6, -3, 6], programmers: 16, designers: 8, colors: ['#0f4c75', '#f9b233', '#f5fafe', '#0b2436'],
+        days: [-60, -50, -45, -40, -36, -6, -3, 24], programmers: 16, designers: 8, colors: ['#0f4c75', '#f9b233', '#f5fafe', '#0b2436'],
       });
 
       const staff: [Person, Role][] = [['organizator', 'organizer'], ['organizator2', 'organizer'], ['egitmen', 'instructor'], ['egitmen2', 'instructor'], ['yardimci', 'assistant_instructor'], ['juri', 'jury'], ['juri2', 'jury']];
@@ -93,7 +93,7 @@ export async function seed(url: string, password: string) {
       await applicants(trx, running, campers, 'accepted', [], 99);
       await camp(trx, running, ids, campers);
       await creative(trx, running, campers.slice(0, 21));
-      await trx.insertInto('jam_themes').values({ event_id: running, title: 'Geri dönen her şey', description: 'Bu metin yarışma başlayana kadar yalnızca organizatörlere görünür.', reveal_at: at(5, 10) }).execute();
+      await trx.insertInto('jam_themes').values({ event_id: running, title: 'Geri dönen her şey', description: 'Bu metin yarışma başlayana kadar yalnızca organizatörlere görünür.', reveal_at: at(27, 10) }).execute();
       for (const [eventId, day, kind] of [[mini, -46, 'judging'], [done, -396, 'finished']] as const) {
         await applicants(trx, eventId, campers, 'accepted', [], 99, day);
         await jam(trx, eventId, kind, ids, campers);
@@ -154,6 +154,7 @@ async function camp(trx: Trx, eventId: string, ids: Record<Person, string>, camp
   const program = [
     { day: -2, from: 10, to: 13, title: 'Unity’ye giriş', body: 'Arayüz, sahne, bileşenler ve ilk hareket kodu.' }, { day: -1, from: 10, to: 12, title: 'Piksel sanatı ve animasyon', body: 'Palet seçimi, karakter çizimi ve dört kareli yürüme döngüsü.' },
     { day: 1, from: 10, to: 13, title: 'Bölüm tasarımı', body: 'Zorluk eğrisi, öğretici bölüm ve oyuncu testleri.' }, { day: 2, from: 13, to: 16, title: 'Ses ve oyun hissi', body: 'Ses efektleri, kamera sarsıntısı ve geri bildirim.' }, { day: 3, from: 10, to: 12, title: 'Git ile takım çalışması', body: 'Dal açma, birleştirme ve sahne dosyalarında çakışma çözme.' },
+    { day: 9, from: 10, to: 13, title: 'Yapay zekâ ile düşman davranışı', body: 'Durum makineleri ve basit yol bulma.' }, { day: 16, from: 10, to: 12, title: 'Arayüz tasarımı', body: 'Menü, geri bildirim ve okunabilirlik.' }, { day: 23, from: 13, to: 16, title: 'Derleme ve yayınlama', body: 'Web ve masaüstü çıktısı alma, son kontrol listesi.' },
   ];
   const staff = [{ user: ids.egitmen2, role: 'instructor' as const, rate: 60000 }, { user: ids.yardimci, role: 'assistant_instructor' as const, rate: 35000 }];
   await trx.insertInto('fee_rates').values(staff.map((s) => ({ event_id: eventId, user_id: s.user, role: s.role, hourly_rate_kurus: s.rate }))).execute();
@@ -236,7 +237,7 @@ async function jam(trx: Trx, eventId: string, kind: 'judging' | 'finished', ids:
     await trx.updateTable('jury_evaluations').set({ status: 'submitted', submitted_at: new Date(ends.getTime() + 86_400_000) }).where('id', '=', id).execute();
   }
   if (kind === 'judging') {
-    await trx.updateTable('events').set({ settings: JSON.stringify({ ...(e.settings as object), voting: { enabled: true, startsAt: ends.toISOString(), endsAt: at(5, 18).toISOString(), audience: 'all' } }) }).where('id', '=', eventId).execute();
+    await trx.updateTable('events').set({ settings: JSON.stringify({ ...(e.settings as object), voting: { enabled: true, startsAt: ends.toISOString(), endsAt: at(22, 18).toISOString(), audience: 'all' } }) }).where('id', '=', eventId).execute();
     await trx.insertInto('awards').values([{ event_id: eventId, name: 'Birincilik', kind: 'overall', place: 1, sort_order: 0 }, { event_id: eventId, name: 'Halkın favorisi', kind: 'public_vote', sort_order: 1 }]).execute();
     return;
   }
@@ -280,7 +281,7 @@ async function community(trx: Trx, eventId: string, day: number, organizer: stri
     const { id } = await trx.insertInto('announcements').values({ event_id: eventId, title: n.title, body: n.body, audience: sql<EventRole[]>`${sql.val(n.audience)}::role_name[]` as never, is_public: n.pub, publish_at: at(n.day), dispatched_at: at(n.day), created_by: organizer }).returning('id').executeTakeFirstOrThrow();
     if (day > -100) await notify(trx, { userIds: n.audience.length ? people : [], eventId, kind: 'announcement', title: n.title, body: n.body, dedupeKey: `announcement:${id}` });
   }
-  if (upcoming) await trx.insertInto('announcements').values({ event_id: eventId, title: 'Son üç gün', body: 'Başvurular üç gün sonra kapanıyor.', audience: sql<EventRole[]>`'{applicant}'::role_name[]` as never, is_public: true, publish_at: at(9), created_by: organizer }).execute();
+  if (upcoming) await trx.insertInto('announcements').values({ event_id: eventId, title: 'Son üç gün', body: 'Başvurular üç gün sonra kapanıyor.', audience: sql<EventRole[]>`'{applicant}'::role_name[]` as never, is_public: true, publish_at: at(37), created_by: organizer }).execute();
 
   const sponsors: [string, string, number, string][] = [['Zeytinlik Yazılım (örnek)', 'Ana sponsor', 2_500_000, ''], ['Körfez Bilgisayar (örnek)', 'Ekipman sponsoru', 0, 'Dört dizüstü bilgisayar'], ['Kazdağı Kahve (örnek)', 'İkram sponsoru', 400_000, 'Çay ve kahve']];
   const ids: string[] = [];
@@ -298,7 +299,7 @@ async function community(trx: Trx, eventId: string, day: number, organizer: stri
     const q = await trx.insertInto('equipment').values({ event_id: eventId, name: i < 4 ? 'Dizüstü bilgisayar' : 'Çizim tableti', serial_no: `ORNEK-${String(i).padStart(3, '0')}` }).returning('id').executeTakeFirstOrThrow();
     if (i < 3) await trx.insertInto('equipment_allocations').values(teams[i] ? { equipment_id: q.id, team_id: teams[i].id } : { equipment_id: q.id, workspace_id: rooms[0] }).execute();
   }
-  await trx.insertInto('catering_plans').values([{ event_id: eventId, served_at: at(upcoming ? 32 : day + 3, 12), title: 'Öğle yemeği', headcount: 34, notes: 'Vejetaryen seçenek var' }, { event_id: eventId, served_at: at(upcoming ? 32 : day + 3, 16), title: 'Çay ve atıştırmalık', headcount: 34 }]).execute();
+  await trx.insertInto('catering_plans').values([{ event_id: eventId, served_at: at(upcoming ? 60 : day + 3, 12), title: 'Öğle yemeği', headcount: 34, notes: 'Vejetaryen seçenek var' }, { event_id: eventId, served_at: at(upcoming ? 60 : day + 3, 16), title: 'Çay ve atıştırmalık', headcount: 34 }]).execute();
   await trx.insertInto('organizer_tasks').values([{ event_id: eventId, title: 'Laboratuvar anahtarlarını al', assignee_id: organizer, due_at: at(day), status: 'done', created_by: organizer }, { event_id: eventId, title: 'Jüri yaka kartlarını bastır', assignee_id: organizer, due_at: at(Math.max(day + 4, 3)), status: day < -100 ? 'done' : 'todo', created_by: organizer }]).execute();
   if (upcoming) return;
 
@@ -318,6 +319,13 @@ async function community(trx: Trx, eventId: string, day: number, organizer: stri
     await trx.insertInto('media_tags').values([...(teams[i] ? [{ post_id: id, team_id: teams[i].id }] : []), { post_id: id, user_id: people[(i + 2) % people.length] }]).execute();
     if (i === 5 && day > -100) await trx.insertInto('media_reports').values({ post_id: id, reporter_id: people[0], reason: 'Örnek bildirim: ekranda özel bir not görünüyor.' }).execute();
   }
+}
+
+/** STORAGE=database iken örnek dosyaların içeriğini veritabanına da yazar. */
+export async function storeBlobs(db: Database) {
+  const root = process.env.UPLOAD_DIR ? resolve(process.env.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads');
+  for (const f of await db.selectFrom('files').select('storage_key').where('deleted_at', 'is', null).execute())
+    await db.insertInto('file_blobs').values({ storage_key: f.storage_key, data: await readFile(join(root, f.storage_key)) }).onConflict((oc) => oc.doNothing()).execute();
 }
 
 interface EventSeed { slug: string; name: string; year: number; tagline: string; description: string; days: number[]; programmers: number; designers: number; colors: [string, string, string, string] }

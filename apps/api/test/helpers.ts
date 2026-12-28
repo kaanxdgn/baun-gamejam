@@ -9,6 +9,7 @@ import { hashPassword } from '../src/common/crypto';
 import { readConfig } from '../src/config';
 import { DATABASE, type Database } from '../src/db/database';
 import { AnnouncementWorker, ReminderWorker } from '../src/notices/notices.worker';
+import { PrivacyService } from '../src/privacy/privacy.service';
 import { MailWorker } from '../src/mail/mail.worker';
 import { Html5Worker } from '../src/jam/games.service';
 import type { Mail } from '../src/mail/transport';
@@ -53,7 +54,7 @@ export class Client {
   }
 }
 
-export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; closeSessions(): Promise<number>; publish(): Promise<number>; remind(): Promise<number>; issueCertificates(): Promise<number>; extractGames(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
+export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; closeSessions(): Promise<number>; publish(): Promise<number>; remind(): Promise<number>; issueCertificates(): Promise<number>; retain(): ReturnType<PrivacyService['applyRetention']>; extractGames(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
 
 export async function startApp(env: Record<string, string> = {}): Promise<TestApp> {
   const mails: Mail[] = [];
@@ -71,6 +72,7 @@ export async function startApp(env: Record<string, string> = {}): Promise<TestAp
     extractGames: () => app.get(Html5Worker, { strict: false }).tick(),
     publish: () => app.get(AnnouncementWorker, { strict: false }).tick(),
     remind: () => app.get(ReminderWorker, { strict: false }).tick(),
+    retain: () => app.get(PrivacyService, { strict: false }).applyRetention(),
     issueCertificates: () => app.get(CertificateWorker, { strict: false }).tick(),
     closeSessions: () => app.get(AttendanceWorker, { strict: false }).tick(),
     expireInvitations: () => app.get(InvitationWorker, { strict: false }).tick(),

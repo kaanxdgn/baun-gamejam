@@ -47,8 +47,9 @@ export class AdminService {
     if (userId === auth.userId) throw conflict('self', 'Kendi hesabının durumunu değiştiremezsin.');
     await this.db.transaction().execute(async (trx) => {
       await lockAdmins(trx);
-      const u = await trx.selectFrom('users').select(['status', 'password_hash', 'email']).where('id', '=', userId).forUpdate().executeTakeFirst();
+      const u = await trx.selectFrom('users').select(['status', 'password_hash', 'email', 'erased_at']).where('id', '=', userId).forUpdate().executeTakeFirst();
       if (!u) throw notFound('Kullanıcı bulunamadı.');
+      if (u.erased_at) throw conflict('erased', 'Bu hesap silinmiş, yeniden açılamaz.');
       // Şifresini hiç belirlememiş hesap "active" olamaz; etkinleştirme bekleyen duruma döner.
       const next = input.status === 'active' && !u.password_hash ? 'pending' : input.status;
       if (next === u.status) throw conflict('no_change', 'Hesap zaten bu durumda.');

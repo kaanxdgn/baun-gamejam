@@ -8,9 +8,16 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   APP_URL: z.url(),
   APP_SECRET: z.string().min(32, 'APP_SECRET en az 32 karakter olmalı'),
+  /** smtp://kullanıcı:şifre@sunucu:kapı. "kapali": gönderim yapılmaz, e-postalar panelde "gönderilemedi" görünür ve sonra yeniden denenebilir. */
   SMTP_URL: z.string().optional().transform((v) => v || undefined),
   MAIL_FROM: z.string().default('BAUN Game Jam <noreply@example.com>'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** Barındırmanın ön vekili gerçek ziyaretçi IP'sini kendi başlığıyla iletiyorsa (Render: cf-connecting-ip). Yalnızca sunucuya vekilden başka yol yoksa ayarla; yoksa istemci bu başlığı uydurabilir. */
+  CLIENT_IP_HEADER: z.string().toLowerCase().optional().transform((v) => v || undefined),
+  /** database: dosya içerikleri veritabanında durur, disk yalnızca önbellektir. Diski kalıcı olmayan barındırma içindir. */
+  STORAGE: z.enum(['disk', 'database']).default('disk'),
+  /** Ziyaretçiye verilen herkese açık yanıtların bellekte tutulma süresi (saniye). 0 kapatır. */
+  PUBLIC_CACHE_SECONDS: z.coerce.number().int().min(0).max(300).default(10),
   /** Boşsa apps/api/var/uploads. Üretimde kalıcı bir disk olmalıdır. */
   UPLOAD_DIR: z.string().optional().transform((v) => v || undefined),
   /** HTML5 oyunlarının sunulduğu ayrı adres (ör. https://oyun.site.com). Boşsa ana adres kullanılır; oyunlar yine kum havuzunda açılır. */
@@ -36,7 +43,8 @@ export function loadEnvFile() {
 }
 
 export function readConfig(env: Record<string, string | undefined> = process.env): Config {
-  const parsed = schema.safeParse(env);
+  // Render kendi adresini bu değişkenle verir; ayrıca yazmaya gerek kalmaz.
+  const parsed = schema.safeParse({ ...env, APP_URL: env.APP_URL || env.RENDER_EXTERNAL_URL });
   if (parsed.success) return parsed.data;
   // Yalnızca değişken adı ve sorun yazılır; değer yazılmaz.
   const lines = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`);

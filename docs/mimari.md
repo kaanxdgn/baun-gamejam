@@ -61,6 +61,11 @@
 - **Raporlar**: ekran, CSV, Excel ve PDF aynı tablo verisinden üretilir. Excel dosyası ek kütüphane olmadan yazılır, metinler formül olarak çalışmaz.
 - **Arşiv**: genel sayfa, yayımlanabilir alanları tek tek seçer. Öğrenci numarası, iletişim, not, transkript, ücret, sponsor tutarı ve kişisel devam oranı bu sorgularda yoktur.
 
+- **Saklama yeri**: `STORAGE=database` iken dosya içeriği veritabanına da yazılır, disk yalnızca önbellektir. Diski kalıcı olmayan barındırmada dosyalar ve açılmış oyunlar ilk istekte geri üretilir. Disk veya nesne deposu daha hızlıdır; bu seçenek ücretsiz barındırma içindir.
+- **Önbellek**: çerezsiz ziyaretçi yanıtları 10 saniye bellekte kalır, her yazma isteği hepsini boşaltır. Oturumlu yanıt hiç önbelleğe girmez.
+- **Kişisel veri silme**: hesap satırı silinmez, kişiye bağlanamaz hâle getirilir; oyun, puan ve yoklama kayıtları bozulmaz. Arşiv kilidi yalnızca bu işleme izin verir. Belgelerde ad kalır. Ayrıntı: [veri saklama](veri-saklama.md).
+- **Ortamlar**: geliştirme, test ve üretim ayrı veritabanı ve ayar kullanır. Testler yalnızca adında "test" geçen veritabanında çalışır. Üretimde eksik ayarla sunucu açılmaz.
+
 ## Bilinen sınırlılıklar
 
 - Videolar dönüştürülmez; yalnızca MP4/MOV kabul edilir ve en fazla 50 MB olabilir. Bazı telefonların HEVC videosu her tarayıcıda oynamayabilir.
@@ -69,7 +74,11 @@
 - Yüklenen oyun ZIP'i en fazla 50 MB olabilir; daha büyük oyunlar bağlantıyla teslim edilir. Çalıştırılabilir dosyalarda virüs taraması yapılmaz, indirme yanında uyarı gösterilir.
 - QR kod, gerçekten sınıfta olmayan ama kodun canlı görüntüsünü alan birini ayırt edemez; kısa süre bunu zorlaştırır, tamamen önlemez.
 - PDF denetimi kural tabanlıdır (betik, ek dosya, çalıştırma komutu, şifre). Tam bir virüs tarayıcı değildir.
-- Dosyalar sunucu diskindedir; canlı ortamda kalıcı disk gerekir.
+- `STORAGE=disk` iken canlı ortamda kalıcı disk gerekir. `STORAGE=database` ise veritabanını büyütür; ücretsiz planın alanı büyük oyunlarla çabuk dolar.
+- Ücretsiz barındırmada site boşta kalınca uyur; uykudayken arka plan işleri de durur. Hatırlatma ve planlı duyurular site uyanınca gönderilir.
+- Yedekleme komutu elle çalıştırılır, zamanlanmış değildir. Yedek dosyası şifrelenmez.
+- İki adımlı doğrulama yoktur.
+- Öğrenci e-posta uzantısı varsayılan olarak `ogr.balikesir.edu.tr` yazılmıştır; doğruluğu üniversiteden teyit edilmeli, gerekirse panelden değiştirilmelidir.
 - Genel istek sınırı sunucu belleğindedir; birden fazla sunucuda her biri ayrı sayar. Giriş sınırı veritabanındadır, bu sorunu yaşamaz.
 - Bir hesaba 15 dakikada 50 yanlış deneme yapılırsa gerçek sahibi de beklemek zorunda kalır; şifre sıfırlama açık kalır.
 - Zayıf şifre listesi kısadır, sızdırılmış şifre veritabanı kullanılmaz.

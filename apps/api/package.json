@@ -12,7 +12,13 @@
     "db:types": "kysely-codegen --dialect postgres --out-file src/db/types.ts --env-file .env",
     "docs:er": "node dist/src/tools/er-diagram.js",
     "docs:matrix": "node dist/src/tools/permission-matrix.js",
-    "test": "tsc -p . && node dist/test/run.js"
+    "test": "tsc -p . && node dist/test/run.js",
+    "start:prod": "node dist/src/start.js",
+    "backup": "node dist/src/tools/backup.js",
+    "restore": "node dist/src/tools/restore.js",
+    "perf": "tsc -p . && node dist/test/perf.js && node dist/src/tools/perf-report.js",
+    "docs:api": "node dist/src/tools/api-docs.js",
+    "docs:tests": "node dist/src/tools/test-report.js"
   },
   "dependencies": {
     "@gj/shared": "^0.1.0",
@@ -21,6 +27,7 @@
     "@nestjs/platform-express": "^11.2.15",
     "@nestjs/throttler": "^6.8.0",
     "@node-rs/argon2": "^2.2.2",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "helmet": "^8.3.1",
     "kysely": "^0.28.21",
@@ -35,6 +42,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/autocannon": "^7.12.7",
+    "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
@@ -44,6 +53,7 @@
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/yauzl": "^3.4.0",
+    "autocannon": "^9.0.0",
     "kysely-codegen": "^0.20.0",
     "typescript": "^5.9.3"
   }

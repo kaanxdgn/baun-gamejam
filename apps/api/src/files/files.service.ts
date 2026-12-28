@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type MaterialKind, MEDIA_IMAGE_BYTES } from '@gj/shared';
@@ -26,7 +26,10 @@ interface Stored { buffer: Buffer; name: string; mime: string; ext: string }
 export class FilesService {
   readonly root: string;
   private readonly log = new Logger('Files');
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) config: Config) { this.root = config.UPLOAD_DIR ? resolve(config.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads'); }
+  private readonly inDatabase: boolean;
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) config: Config) {
+    this.inDatabase = config.STORAGE === 'database';
+    this.root = config.UPLOAD_DIR ? resolve(config.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads'); }
 
   /** Kaydeder, fn'i çalıştırır; fn başarısız olursa diskteki dosyayı geri siler. */
   private async store<T>(db: Queryable, f: Stored, meta: { ownerId: string; eventId: string; purpose: string; visibility: 'public' | 'event' | 'team' | 'private' }, fn: (fileId: string) => Promise<T>): Promise<T> {
@@ -38,6 +41,7 @@ export class FilesService {
         owner_id: meta.ownerId, event_id: meta.eventId, purpose: meta.purpose, visibility: meta.visibility, original_name: f.name, storage_key: key,
         mime_type: f.mime, size_bytes: f.buffer.length, sha256: createHash('sha256').update(f.buffer).digest(),
       }).returning('id').executeTakeFirstOrThrow();
+      if (this.inDatabase) await db.insertInto('file_blobs').values({ storage_key: key, data: f.buffer }).execute();
       return await fn(id);
     } catch (e) { await rm(this.path(key), { force: true }); throw e; }
   }
@@ -109,7 +113,8 @@ export class FilesService {
   async sendMedia(id: string, shared: boolean, res: Response) {
     const f = await this.db.selectFrom('files').select(['storage_key', 'mime_type']).where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
     if (!f) throw notFound('Dosya bulunamadı.');
-    await new Promise<void>((done, fail) => res.sendFile(this.path(f.storage_key), {
+    const path = await this.local(f.storage_key);
+    await new Promise<void>((done, fail) => res.sendFile(path, {
       headers: { 'Content-Type': f.mime_type, 'Cache-Control': shared ? 'public, max-age=300' : 'private, max-age=300', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' }, cacheControl: false,
     }, (e) => { if (e && !res.headersSent) fail(notFound('Dosya bulunamadı.')); else done(); }));
   }
@@ -118,14 +123,29 @@ export class FilesService {
   /** Transaction bittikten sonra çağrılır; geri alınan bir işlem dosyayı yok etmiş olmaz. */
   async purge(id: string) {
     const f = await this.db.selectFrom('files').select('storage_key').where('id', '=', id).where('deleted_at', 'is not', null).executeTakeFirst();
-    if (f) await rm(this.path(f.storage_key), { force: true }).catch((e) => this.log.warn(`Dosya silinemedi: ${e.message}`));
+    if (!f) return;
+    await this.db.deleteFrom('file_blobs').where('storage_key', '=', f.storage_key).execute();
+    await rm(this.path(f.storage_key), { force: true }).catch((e) => this.log.warn(`Dosya silinemedi: ${e.message}`));
+  }
+
+  /** Dosyanın diskteki yolunu verir; disk sıfırlanmışsa içeriği veritabanından geri yazar. */
+  async local(key: string): Promise<string> {
+    const path = this.path(key);
+    if (!this.inDatabase || (await access(path).then(() => true, () => false))) return path;
+    const blob = await this.db.selectFrom('file_blobs').select('data').where('storage_key', '=', key).executeTakeFirst();
+    if (!blob) throw notFound('Dosya bulunamadı.');
+    const temp = `${path}.${randomUUID()}`;
+    await mkdir(this.root, { recursive: true });
+    await writeFile(temp, blob.data, { mode: 0o600 });
+    await rename(temp, path);
+    return path;
   }
 
   async sendPublic(id: string, res: Response) {
     const f = await this.db.selectFrom('files').selectAll().where('id', '=', id).where('visibility', '=', 'public').where('deleted_at', 'is', null).executeTakeFirst();
     if (!f) throw notFound('Dosya bulunamadı.');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    this.pipe(f, res);
+    this.pipe(f, res, await this.local(f.storage_key));
   }
   /** Yetki kontrolü çağıranın sorumluluğundadır. Her zaman indirilir, tarayıcıda çalıştırılmaz. */
   async sendPrivate(id: string, res: Response) {
@@ -133,11 +153,11 @@ export class FilesService {
     if (!f) throw notFound('Dosya bulunamadı.');
     res.setHeader('Content-Disposition', `attachment; filename="dosya.${f.storage_key.split('.')[1]}"; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    this.pipe(f, res);
+    this.pipe(f, res, await this.local(f.storage_key));
   }
-  private pipe(f: { storage_key: string; mime_type: string; size_bytes: string | number | bigint }, res: Response) {
+  private pipe(f: { mime_type: string; size_bytes: string | number | bigint }, res: Response, path: string) {
     res.setHeader('Content-Type', f.mime_type);
-    const s = createReadStream(this.path(f.storage_key));
+    const s = createReadStream(path);
     s.on('open', () => res.setHeader('Content-Length', String(f.size_bytes)));
     s.on('error', (e) => { this.log.error(`Dosya okunamadı: ${e.message}`); if (!res.headersSent) res.status(404).json({ error: { code: 'not_found', message: 'Dosya bulunamadı.', requestId: '' } }); else res.destroy(); });
     s.pipe(res);

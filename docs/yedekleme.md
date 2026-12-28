@@ -1,0 +1,55 @@
+# Yedekleme ve geri yükleme
+
+## Ne yedeklenir?
+
+`npm run backup` tek klasör oluşturur:
+
+| Dosya | İçerik |
+|---|---|
+| `veritabani.dump` | `pg_dump` çıktısı. `STORAGE=database` ise yüklenen dosyalar da bunun içindedir |
+| `dosyalar/` | `STORAGE=disk` iken yüklenen dosyalar |
+| `liste.json` | Tablo başına satır sayısı ve her dosyanın SHA-256 özeti |
+
+Açılmış oyun klasörleri yedeğe girmez, ZIP'ten yeniden üretilir.
+
+Bilgisayarda sunucuyla aynı sürüm `pg_dump` yoksa araç Docker'dakini kullanır. Bu yüzden Docker Desktop açık olmalıdır.
+
+## Yedek alma
+
+```
+npm run backup
+npm run backup -- /baska/klasor
+```
+
+Varsayılan yer `apps/api/var/yedekler` klasörüdür ve depoya girmez. Canlı veritabanını yedeklemek için `DATABASE_URL` değerini yalnızca o komut için ver:
+
+```
+DATABASE_URL="<canlı bağlantı>" npm run backup
+```
+
+## Geri yükleme
+
+Hedef boş olmalıdır; araç dolu veritabanının üzerine yazmaz.
+
+```
+RESTORE_DATABASE_URL="<yeni ve boş veritabanı>" npm run restore -- <yedek klasörü>
+```
+
+Araç önce özetleri denetler, sonra tek transaction içinde yükler ve satır sayılarını karşılaştırır. Bozuk veya eksik yedek yüklenmez. Başarılı olunca uygulamanın `DATABASE_URL` değeri yeni veritabanına çevrilir.
+
+Yedekten dönünce, yedekten sonra silinen hesaplar geri gelir. Silme isteklerinin listesi tutulmalı ve bu hesaplar Yönetim ekranından yeniden silinmelidir. Saklama süresi dolanları saatlik iş kendisi temizler.
+
+## Sıklık
+
+| Zaman | Yapılacak |
+|---|---|
+| Etkinlik sürerken | Her gün |
+| Diğer zamanlar | Haftada bir |
+| Migrasyondan, teslim bitişinden ve arşivlemeden hemen önce | Ek yedek |
+| Üç ayda bir | Boş veritabanına geri yükleme provası |
+
+Son 7 günlük ve son 4 haftalık yedek saklanır, eskileri silinir. Yedek kişisel veri içerir: şifreli diskte tutulur, depoya veya herkese açık bir yere konmaz. Otomatik zamanlama kurulmamıştır, komut elle çalıştırılır.
+
+## Prova sonucu
+
+28 Aralık 2026'da örnek veri yüklü üretim kopyasıyla denendi: 72 tablo ve 2.445 satır yedeklendi, boş veritabanına yüklendi, sayılar eşleşti. Yedek 0,5 saniye, geri yükleme 0,7 saniye sürdü; canlı veritabanında ağ yüzünden daha uzun sürer. İkinci yükleme denemesi "hedef boş değil" diyerek durdu. `backup.test.ts` aynı işi diskteki dosyalar ve bozuk yedekle her test çalışmasında yineler.

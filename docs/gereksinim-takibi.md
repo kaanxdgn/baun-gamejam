@@ -24,13 +24,13 @@ Durumlar: **bitti** (çalışıyor ve testli), **kısmen** (eksiği yazılı), *
 | 18 | Arşiv | bitti | Kilitli sayfada program, takımlar, oyunlar, sonuçlar, galeri, istatistik; oyun/takım/tema adına ve yıla göre arama | 5 |
 | 19 | Panel ve istatistik | bitti | Altı rapor grubu ve yıl karşılaştırması; grafik, süzgeç, Excel, CSV, PDF | 5 |
 | 20 | Yapılandırma | bitti | Yönergedeki bütün ayarlar panelden değişir | 1-5 |
-| 21 | Mimari ve veritabanı | kısmen | Yedekleme/geri yükleme yok | 6 |
+| 21 | Mimari ve veritabanı | bitti | Transaction, kısıt, migrasyon, örnek veri, doğrulamalı yedekleme ve geri yükleme | 1-6 |
 | 22 | Kimlik ve yetki | bitti | | 1 |
-| 23 | Web/API güvenliği | kısmen | Yeni modüllerle yeniden sınanacak; HTTPS canlıda doğrulanacak | 6 |
-| 24 | Dosya ve kişisel veri | kısmen | İçerik denetimi, kota, yetkili erişim, üst veri silme var. Oyun dosyaları denetleniyor. Veri saklama/silme politikası yok | 6 |
-| 25 | UI/UX, performans, test | kısmen | Performans testi yok | 6 |
+| 23 | Web/API güvenliği | kısmen | Kod ve testler bitti ([rapor](guvenlik-raporu.md)). HTTPS, site yayınlanınca doğrulanacak | 6 |
+| 24 | Dosya ve kişisel veri | bitti | İçerik denetimi, kota, yetkili erişim, oyun yalıtımı, saklama süreleri, veri indirme, hesap silme | 2-6 |
+| 25 | UI/UX, performans, test | bitti | Birim, entegrasyon, uçtan uca ve erişilebilirlik testleri; ölçümlü yük testi ([rapor](performans-raporu.md)) | 1-6 |
 | 26 | Kabul testleri | bitti | Aşağıda | 2-5 |
-| 27 | Git, belge, canlı | kısmen | API belgesi, tehdit analizi, yedekleme belgesi ve canlı kurulum yok | 6 |
+| 27 | Git, belge, canlı | kısmen | Belgeler ve kurulum dosyaları hazır. Canlı adres için barındırma hesaplarının açılması gerekiyor ([adımlar](canliya-alma.md)) | 6 |
 
 ## Kritik kabul testleri
 
