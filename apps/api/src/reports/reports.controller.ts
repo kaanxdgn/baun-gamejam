@@ -14,6 +14,8 @@ const Format = () => Param('format', new ZodPipe(z.enum(EXPORT_FORMATS)));
 @Controller()
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
+  @EventRoles('organizer') @Get('events/:eventId/report-faculties')
+  faculties(@IdParam('eventId') e: string) { return this.reports.faculties(e); }
   @EventRoles('organizer') @Get('events/:eventId/reports/:group')
   report(@IdParam('eventId') e: string, @Group() g: ReportGroup, @ZQuery(reportQuery) q: ReportQuery) { return this.reports.group(e, g, q); }
   @EventRoles('organizer') @Get('events/:eventId/reports/:group/:format')

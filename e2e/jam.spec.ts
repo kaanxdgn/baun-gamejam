@@ -107,7 +107,7 @@ test('jüri değerlendirir, onaylayınca kilitlenir; ziyaretçi oyunu oynar, üy
   await guest.getByRole('link', { name: /Mini Jam/ }).click();
   await expect(guest.getByRole('link', { name: 'Oy vermek için giriş yap.' })).toBeVisible();
   await expectAccessible(guest);
-  await guest.getByRole('link', { name: 'Hata Ayıkla' }).click();
+  await guest.getByRole('link', { name: 'Hata Ayıkla' }).first().click();
   await guest.getByRole('button', { name: 'Tarayıcıda oyna' }).click();
   await expect(guest.frameLocator('iframe').getByText(/ok tuşları veya fareyle/)).toBeVisible();
   await expectAccessible(guest);

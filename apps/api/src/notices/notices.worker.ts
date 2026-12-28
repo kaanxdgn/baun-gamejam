@@ -63,7 +63,7 @@ export class ReminderWorker extends IntervalWorker {
 
     // Başvurmamış kişilere yalnızca uygulama içi bildirim gider; istemedikleri bir e-posta almazlar.
     if (soon(e.application_ends_at, r.application)) {
-      const people = await this.db.selectFrom('users as u').select('u.id').where('u.status', '=', 'active').where((eb) => eb.not(eb.exists(eb.selectFrom('role_assignments as x').select('x.id').whereRef('x.user_id', '=', 'u.id').where((w) => w.or([w('x.event_id', '=', e.id), w('x.role', '=', 'system_admin')]))))).execute();
+      const people = await this.db.selectFrom('users as u').select('u.id').where('u.status', '=', 'active').where((eb) => eb.not(eb.exists(eb.selectFrom('role_assignments as x').select('x.id').whereRef('x.user_id', '=', 'u.id').where((w) => w.or([w('x.event_id', '=', e.id), w('x.role', 'in', ['system_admin', 'organizer', 'instructor', 'assistant_instructor', 'jury'])]))))).execute();
       await notify(this.db, { userIds: people.map((p) => p.id), eventId: e.id, kind: 'reminder_application', title: `${e.name} başvuruları kapanıyor`, body: `Son başvuru: ${formatTr(e.application_ends_at!)}`, link: `/etkinlik/${e.slug}`, dedupeKey: `remind:application:${e.id}:${e.application_ends_at!.getTime()}` });
     }
     if (r.confirmation > 0) for (const p of await this.db.selectFrom('invitations as i').innerJoin('applications as a', 'a.id', 'i.application_id').innerJoin('users as u', 'u.id', 'a.user_id').select(['u.id', 'u.email', 'i.id as invitation', 'i.respond_by'])

@@ -77,10 +77,11 @@ test('hatırlatmalar zamanında ve bir kez gider, 0 kapatır', async () => {
   const id = await add('Yakın eğitim', 10);
   await add('Uzak eğitim', 60);
   await t.remind(); await t.remind();
-  const titles = async (u: { client: { get(p: string): Promise<{ body: any }> } }) => (await u.client.get('/api/notifications')).body.items.map((n: { title: string }) => n.title).sort();
+  const titles = async (u: { client: { get(p: string): Promise<{ body: any }> } }) => (await u.client.get('/api/notifications')).body.items.map((n: { title: string }) => n.title).filter((x: string) => x !== 'Test Etkinliği başvuruları kapanıyor').sort();
   assert.deepEqual(await titles(e.member), ['Yaklaşan eğitim: Yakın eğitim']);
   assert.deepEqual(await titles(instructor), ['Yaklaşan eğitim: Yakın eğitim']);
-  assert.ok((await titles(e.outsider)).includes('Test Etkinliği başvuruları kapanıyor'));
+  assert.equal((await e.outsider.client.get('/api/notifications')).body.items.filter((n: { kind: string }) => n.kind === 'reminder_application').length, 1);
+  assert.equal((await instructor.client.get('/api/notifications')).body.items.filter((n: { kind: string }) => n.kind === 'reminder_application').length, 0);
   // Saat değişirse yeni hatırlatma gider.
   await t.db.updateTable('trainings').set({ starts_at: inHours(12), ends_at: inHours(14) }).where('id', '=', id).execute();
   await t.remind();
@@ -99,7 +100,7 @@ test('oyun teslimi ve jüri hatırlatmaları eksik olana gider', async () => {
   const team = await t.db.insertInto('teams').values({ event_id: e.id, name: 'Kuzey' }).returning('id').executeTakeFirstOrThrow();
   await t.db.insertInto('team_members').values({ team_id: team.id, event_id: e.id, user_id: e.member.id, category: 'programmer' }).execute();
   await t.remind();
-  const n = (await e.member.client.get('/api/notifications')).body.items;
+  const n = (await e.member.client.get('/api/notifications')).body.items.filter((x: { kind: string }) => x.kind !== 'reminder_application');
   assert.equal(n.length, 1);
   assert.match(n[0].body, /Henüz sürüm teslim etmediniz/);
   assert.equal((await jury.client.get('/api/notifications')).body.total, 0);

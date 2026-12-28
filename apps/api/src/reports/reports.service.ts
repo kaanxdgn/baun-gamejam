@@ -22,6 +22,9 @@ export class ReportsService {
   constructor(@Inject(DATABASE) private readonly db: Database, private readonly finance: FinanceService) {}
   private async rows<T>(q: RawBuilder<T>) { return (await q.execute(this.db)).rows; }
 
+  /** Süzgeçte yalnızca bu etkinliğe başvuru gelmiş fakülteler listelenir. */
+  faculties(eventId: string) { return this.db.selectFrom('faculties as f').select(['f.id', 'f.name']).where((eb) => eb.exists(eb.selectFrom('applications as a').select('a.id').whereRef('a.faculty_id', '=', 'f.id').where('a.event_id', '=', eventId))).orderBy('f.name').execute(); }
+
   async group(eventId: string, group: ReportGroup, q: ReportQuery): Promise<ReportTable[]> {
     return { applications: () => this.applications(eventId, q), training: () => this.training(eventId), earnings: () => this.earnings(eventId), jam: () => this.jam(eventId), results: () => this.results(eventId), budget: () => this.budget(eventId) }[group]();
   }
