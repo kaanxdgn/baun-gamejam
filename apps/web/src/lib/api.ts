@@ -27,6 +27,24 @@ export async function api<T = void>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | '
   if (res.status === 401 && me) queryClient.setQueryData(['me'], null);
   throw new ApiError(res.status, err?.code ?? 'error', err ? (res.status >= 500 ? `${err.message} Hata kodu: ${err.requestId.slice(0, 8)}` : err.message) : 'Sunucu şu anda yanıt veremiyor. Biraz sonra tekrar dene.', err?.fields);
 }
+/** Büyük dosyalar için: fetch yükleme ilerlemesini bildirmez, XMLHttpRequest bildirir. */
+export function upload(path: string, form: FormData, onProgress: (percent: number) => void): Promise<void> {
+  const me = queryClient.getQueryData<Me | null>(['me']);
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `/api${path}`);
+    if (me) x.setRequestHeader('x-csrf-token', me.csrfToken);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    x.onerror = () => reject(new ApiError(0, 'network', 'Yükleme yarıda kaldı. Bağlantını kontrol edip tekrar dene.'));
+    x.onload = () => {
+      if (x.status < 300) return resolve();
+      let err: ApiErrorBody['error'] | undefined;
+      try { err = (JSON.parse(x.responseText) as ApiErrorBody).error; } catch { /* JSON olmayan hata sayfası */ }
+      reject(new ApiError(x.status, err?.code ?? 'error', x.status === 413 ? 'Dosya çok büyük.' : (err?.message ?? 'Dosya yüklenemedi. Tekrar dene.'), err?.fields));
+    };
+    x.send(form);
+  });
+}
 export const get = <T,>(path: string) => api<T>('GET', path);
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: async () => (await get<{ user: Me | null }>('/auth/me')).user, staleTime: 60_000 });
 export const reloadMe = () => queryClient.fetchQuery({ queryKey: ['me'], queryFn: async () => (await get<{ user: Me | null }>('/auth/me')).user, staleTime: 0 });

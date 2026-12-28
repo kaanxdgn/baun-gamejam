@@ -9,6 +9,7 @@ import { Confirm, Empty, Failure, Loading, toast } from '../ui/parts';
 import { AuditTable } from './audit-table';
 import { Emails } from './emails';
 import { AttendanceTab, FeesTab, TrainingsTab } from './event-camp';
+import { JamAdminTab, JuryAdminTab, TeamsTab } from './event-jam';
 import { ApplicationsTab, SelectionTab } from './event-applications';
 import { FormTab, ScoringTab, ThemeTab } from './event-config';
 import { MyApplications } from './my-applications';
@@ -42,7 +43,7 @@ function CreateEvent({ events, onClose }: { events: EventSummary[]; onClose: () 
     <div className="row"><button className="btn btn-main" disabled={f.busy}>Etkinlik oluştur</button><button type="button" className="btn" onClick={onClose}>Vazgeç</button></div></form>;
 }
 
-const TABS = [['bilgiler', 'Bilgiler'], ['tema', 'Tema ve sayfa'], ['form', 'Başvuru formu'], ['puanlama', 'Puanlama ayarları'], ['basvurular', 'Başvurular'], ['secim', 'Seçim'], ['egitimler', 'Eğitimler'], ['devam', 'Devam durumu'], ['ucretler', 'Ücretler'], ['gorevliler', 'Görevliler'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları']] as const;
+const TABS = [['bilgiler', 'Bilgiler'], ['tema', 'Tema ve sayfa'], ['form', 'Başvuru formu'], ['puanlama', 'Puanlama ayarları'], ['basvurular', 'Başvurular'], ['secim', 'Seçim'], ['egitimler', 'Eğitimler'], ['devam', 'Devam durumu'], ['ucretler', 'Ücretler'], ['takimlar', 'Takımlar'], ['yarisma', 'Yarışma'], ['juri', 'Jüri ve sonuçlar'], ['gorevliler', 'Görevliler'], ['epostalar', 'E-postalar'], ['kayitlar', 'İşlem kayıtları']] as const;
 export function ManageEvent() {
   const { eventId } = useParams();
   const [params, setParams] = useSearchParams();
@@ -57,7 +58,7 @@ export function ManageEvent() {
       {!e.canManage ? <p>Bu etkinlikteki görevin: {e.myRoles.map((r) => ROLE_LABELS[r].toLocaleLowerCase('tr')).join(', ')}. Etkinlik ayarlarını organizatörler yönetir.</p> : <>
         <StatusActions e={e} />
         <nav className="tabs" aria-label="Etkinlik bölümleri">{TABS.map(([k, label]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{label}</button>)}</nav>
-        {tab === 'egitimler' ? <TrainingsTab e={e} /> : tab === 'devam' ? <AttendanceTab e={e} /> : tab === 'ucretler' ? <FeesTab e={e} /> : tab === 'tema' ? <ThemeTab key={e.id} e={e} /> : tab === 'form' ? <FormTab e={e} /> : tab === 'puanlama' ? <ScoringTab e={e} /> : tab === 'basvurular' ? <ApplicationsTab e={e} /> : tab === 'secim' ? <SelectionTab e={e} /> : tab === 'epostalar' ? <Emails base={`/events/${e.id}`} /> : tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}
+        {tab === 'takimlar' ? <TeamsTab e={e} /> : tab === 'yarisma' ? <JamAdminTab e={e} /> : tab === 'juri' ? <JuryAdminTab e={e} /> : tab === 'egitimler' ? <TrainingsTab e={e} /> : tab === 'devam' ? <AttendanceTab e={e} /> : tab === 'ucretler' ? <FeesTab e={e} /> : tab === 'tema' ? <ThemeTab key={e.id} e={e} /> : tab === 'form' ? <FormTab e={e} /> : tab === 'puanlama' ? <ScoringTab e={e} /> : tab === 'basvurular' ? <ApplicationsTab e={e} /> : tab === 'secim' ? <SelectionTab e={e} /> : tab === 'epostalar' ? <Emails base={`/events/${e.id}`} /> : tab === 'gorevliler' ? <Staff e={e} /> : tab === 'kayitlar' ? <Log id={e.id} /> : <EditEvent key={e.version} e={e} />}
       </>}
     </div>
   );
