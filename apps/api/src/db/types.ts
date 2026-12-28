@@ -35,6 +35,8 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Html5Status = "failed" | "none" | "pending" | "ready";
+
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
 export type InvitationStatus = "cancelled" | "confirmed" | "declined" | "expired" | "pending";
@@ -316,6 +318,7 @@ export interface DeadlineExtensions {
   event_id: string;
   id: Generated<string>;
   new_deadline: Timestamp;
+  old_deadline: Timestamp | null;
   reason: string;
   team_id: string | null;
 }
@@ -447,6 +450,7 @@ export interface Events {
   programmer_quota: Generated<number>;
   published_at: Timestamp | null;
   results_at: Timestamp | null;
+  results_finalized_at: Timestamp | null;
   rules: Generated<string>;
   settings: Generated<Json>;
   slug: string;
@@ -544,9 +548,10 @@ export interface GameSubmissions {
   build_file_id: string | null;
   download_url: string | null;
   game_id: string;
+  html5_error: string | null;
+  html5_status: Generated<Html5Status>;
   id: Generated<string>;
   is_final: Generated<boolean>;
-  is_html5: Generated<boolean>;
   notes: Generated<string>;
   source_url: string | null;
   submitted_at: Generated<Timestamp>;
@@ -742,6 +747,7 @@ export interface TeamGenerations {
   event_id: string;
   id: Generated<string>;
   proposal: Json;
+  reason: string | null;
   rules: Json;
   seed: string;
 }

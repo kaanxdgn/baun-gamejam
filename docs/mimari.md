@@ -21,7 +21,7 @@
 
 ## Bir isteğin yolu
 
-1. Hız sınırı (`ThrottlerGuard`)
+1. Hız sınırı (`PersonThrottlerGuard`): kişi başına dakikalık sınır. Kampüste herkes aynı IP'den çıktığı için IP başına sınır on kat geniştir.
 2. `AccessGuard`: Origin, oturum, CSRF, zorunlu şifre değişikliği, rol. Kuralı olmayan uç nokta kapalıdır.
 3. `ZodPipe`: gövde, sorgu ve kimlik doğrulaması
 4. Servis: iş kuralı, satır kilidi, denetim kaydı; hepsi tek transaction
@@ -48,9 +48,17 @@
 - **Onaylı hakediş**: saatlik ücret onay anında hakedişe kopyalanır. Tetikleyici, aynı işlemde düzeltme kaydı yazılmamışsa tutarın değişmesini engeller. Kişi kendi hakedişini onaylayamaz.
 - **QR yoklama**: kod rastgele ve kısa ömürlüdür, veritabanında yalnızca özeti durur, ekranda sürekli yenilenir. Bir oturuma bir kişi bir kez yazılır (benzersiz kısıt).
 - **Yoklama kapanışı**: arka plan işi, kaydı olmayanı "katılmadı" yazar ve devam sınırının altına düşeni uyarır. Oran `attendance_summary` görünümünde hesaplanır.
+- **Takım kurma**: her öneri için rastgele bir tohum üretilir; programcı ve tasarımcılar bu tohumla ayrı ayrı karıştırılır (Fisher-Yates). Tohum saklanır, aynı tohum aynı takımları verdiği için sonuç sonradan doğrulanabilir. Her takıma kurala uygun sayıda kişi dağıtılır. Sayı yetmezse eksik açıkça yazılır ve takım kurulmaz. Öneri kaydedilir; uygulanırken katılımcı listesi değişmişse reddedilir. Her üretim ve her üyelik değişikliği geçmişte kalır.
+- **Yarışma teması**: açıklanma anına kadar API yalnızca "tema şu saatte açıklanacak" der, metni hiç göndermez. Saat sunucunundur.
+- **Teslim süresi**: `team_deadline()` tek kaynaktır (yarışma bitişi ile takıma özel uzatmanın geç olanı; genel uzatma yarışma bitişini değiştirir). Hem servis hem tetikleyici denetler. Sürümler silinmez; jüri işaretlenen sürümü, işaret yoksa sonuncuyu görür.
+- **HTML5 oyunlar**: ZIP arka planda sınırlı boyut ve dosya sayısıyla açılır. Oyun, süreli imzalı adresten ve `sandbox` (CSP ve iframe, `allow-same-origin` yok) içinde çalışır; çerez, yerel depo, üst sayfa ve API'ye erişemez. İstenirse `GAMES_ORIGIN` ile ayrı alan adından sunulur.
+- **Jüri**: üye yalnızca kendi puanını görür, onaylanan değerlendirme kilitlenir. Takımda olan kişi kendi oyununu puanlayamaz. Eşitlikte ağırlığı en yüksek kriterden başlanarak bakılır, istenirse sıra paylaşılır. Kesinleşen sonuç değişmez.
+- **Halk oylaması**: etkinlik ve kişi başına tek satır (benzersiz kısıt); yeni oy eskisinin yerine geçer.
 
 ## Bilinen sınırlılıklar
 
+- Tarayıcı oyunları yerel depolama (`localStorage`) kullanamaz, bu yüzden oyun içi kayıt çalışmaz. Bu, izolasyonun bedelidir.
+- Yüklenen oyun ZIP'i en fazla 50 MB olabilir; daha büyük oyunlar bağlantıyla teslim edilir. Çalıştırılabilir dosyalarda virüs taraması yapılmaz, indirme yanında uyarı gösterilir.
 - QR kod, gerçekten sınıfta olmayan ama kodun canlı görüntüsünü alan birini ayırt edemez; kısa süre bunu zorlaştırır, tamamen önlemez.
 - PDF denetimi kural tabanlıdır (betik, ek dosya, çalıştırma komutu, şifre). Tam bir virüs tarayıcı değildir.
 - Dosyalar sunucu diskindedir; canlı ortamda kalıcı disk gerekir.

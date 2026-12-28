@@ -8,6 +8,7 @@ import { hashPassword } from '../src/common/crypto';
 import { readConfig } from '../src/config';
 import { DATABASE, type Database } from '../src/db/database';
 import { MailWorker } from '../src/mail/mail.worker';
+import { Html5Worker } from '../src/jam/games.service';
 import type { Mail } from '../src/mail/transport';
 
 export const PASSWORD = 'mavi kapı uzun yol';
@@ -50,7 +51,7 @@ export class Client {
   }
 }
 
-export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; closeSessions(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
+export interface TestApp { app: NestExpressApplication; db: Database; base: string; mails: Mail[]; mail: { fail: boolean }; sendMail(): Promise<void>; expireInvitations(): Promise<number>; closeSessions(): Promise<number>; extractGames(): Promise<number>; client(): Client; user(o?: { roles?: [Role, string | null][]; email?: string }): Promise<{ id: string; email: string; client: Client }>; event(o?: Record<string, unknown>): Promise<string>; close(): Promise<void> }
 
 export async function startApp(env: Record<string, string> = {}): Promise<TestApp> {
   const mails: Mail[] = [];
@@ -65,6 +66,7 @@ export async function startApp(env: Record<string, string> = {}): Promise<TestAp
   const t: TestApp = {
     app, db, base, mails, mail,
     sendMail: async () => { while (await worker.tick()); },
+    extractGames: () => app.get(Html5Worker, { strict: false }).tick(),
     closeSessions: () => app.get(AttendanceWorker, { strict: false }).tick(),
     expireInvitations: () => app.get(InvitationWorker, { strict: false }).tick(),
     client: () => new Client(base),

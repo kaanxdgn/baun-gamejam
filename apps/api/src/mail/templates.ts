@@ -23,6 +23,8 @@ export const DEFAULT_TEMPLATES: Record<string, Template> = {
   training_changed: { subject: '{{etkinlik}}: {{egitim}} programı değişti', body: 'Merhaba {{ad}},\n\n{{egitim}} eğitiminin programı değişti.\n\n{{degisiklik}}\n\nGüncel program:\n{{adres}}/kamp/{{etkinlik_id}}' },
   training_cancelled: { subject: '{{etkinlik}}: {{egitim}} iptal edildi', body: 'Merhaba {{ad}},\n\n{{tarih}} tarihindeki {{egitim}} eğitimi iptal edildi.\n\nGüncel program:\n{{adres}}/kamp/{{etkinlik_id}}' },
   attendance_warning: { subject: '{{etkinlik}}: devam durumun', body: 'Merhaba {{ad}},\n\nDevam oranın %{{oran}} oldu. Etkinliği tamamlamış sayılmak için en az %{{sinir}} gerekiyor. Bir yanlışlık varsa eğitmenine veya organizatöre yaz.\n\nAyrıntılar:\n{{adres}}/kamp/{{etkinlik_id}}?bolum=devam' },
+  team_assigned: { subject: '{{etkinlik}}: takımın belli oldu', body: 'Merhaba {{ad}},\n\n{{etkinlik}} için {{takim}} takımındasın. Takım arkadaşlarını ve çalışma alanını burada görebilirsin:\n{{adres}}/kamp/{{etkinlik_id}}?bolum=yarisma' },
+  deadline_extended: { subject: '{{etkinlik}}: teslim süresi uzatıldı', body: 'Merhaba {{ad}},\n\nOyununu artık {{son_tarih}} tarihine kadar teslim edebilirsin.\n\nGerekçe: {{gerekce}}\n\nTakım alanın:\n{{adres}}/kamp/{{etkinlik_id}}?bolum=yarisma' },
 };
 export const TOKEN_HOURS: Record<token_purpose, number> = { activation: 48, password_reset: 1 };
 

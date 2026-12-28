@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { Controller, type DynamicModule, Get, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Response } from 'express';
 import helmet from 'helmet';
@@ -23,6 +23,7 @@ import { AuthService } from './auth/auth.service';
 import { SessionService } from './auth/session.service';
 import { type AppRequest, Public } from './common/access';
 import { AccessGuard } from './common/access.guard';
+import { PersonThrottlerGuard, throttlers } from './common/throttle.guard';
 import { ErrorFilter } from './common/error.filter';
 import { API_ROOT, CONFIG, type Config } from './config';
 import { createDatabase, DATABASE, type Database } from './db/database';
@@ -32,6 +33,12 @@ import { EventsController } from './events/events.controller';
 import { EventsService } from './events/events.service';
 import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
+import { GamesService, Html5Worker } from './jam/games.service';
+import { PLAY_PREFIX, serveHtml5 } from './jam/html5';
+import { GamesController, JuryController, TeamsController, TeamSpaceController } from './jam/jam.controller';
+import { JamService } from './jam/jam.service';
+import { JuryService } from './jam/jury.service';
+import { TeamsService } from './jam/teams.service';
 import { MailWorker } from './mail/mail.worker';
 import { AttendanceService, AttendanceWorker } from './training/attendance.service';
 import { FeesService } from './training/fees.service';
@@ -73,6 +80,8 @@ class EventsModule {}
 class ApplicationsModule {}
 @Module({ imports: [FilesModule], controllers: [TrainingController, AttendanceController, FeesController], providers: [TrainingService, AttendanceService, AttendanceWorker, FeesService] })
 class TrainingModule {}
+@Module({ imports: [FilesModule], controllers: [TeamsController, TeamSpaceController, GamesController, JuryController], providers: [TeamsService, JamService, GamesService, JuryService, Html5Worker] })
+class JamModule {}
 @Module({ providers: [MailWorker] })
 class MailModule {}
 
@@ -81,10 +90,10 @@ export class AppModule {
   static with(config: Config, transport?: MailTransport): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot([{ ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE }]), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, FilesModule, MailModule],
+      imports: [CoreModule.with(config, transport), ThrottlerModule.forRoot(throttlers(config.RATE_LIMIT_PER_MINUTE)), AuthModule, AdminModule, EventsModule, ApplicationsModule, TrainingModule, JamModule, FilesModule, MailModule],
       controllers: [HealthController],
       providers: [
-        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: PersonThrottlerGuard },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],
@@ -100,7 +109,7 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
   app.use(helmet({
     contentSecurityPolicy: { useDefaults: false, directives: {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], fontSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
-      objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+      frameSrc: [`${config.GAMES_ORIGIN ?? new URL(config.APP_URL).origin}${PLAY_PREFIX}/`], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
     } },
     hsts: config.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true } : false,
   }));
@@ -113,6 +122,7 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
     if (config.NODE_ENV !== 'test') res.on('finish', () => log.log(`${req.id} ${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`));
     next();
   });
+  app.use(PLAY_PREFIX, serveHtml5(config, app.get(FilesService, { strict: false }).root));
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
   app.setGlobalPrefix('api');

@@ -29,6 +29,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "sharp": "^0.35.6",
+    "yauzl": "^3.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,6 +39,7 @@
     "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/yauzl": "^3.4.0",
     "kysely-codegen": "^0.20.0",
     "typescript": "^5.9.3"
   }

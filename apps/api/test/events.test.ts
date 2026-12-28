@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { slugify } from '../src/events/events.service';
+import { slugify } from '../src/events/slug';
 import { startApp, type TestApp } from './helpers';
 
 let t: TestApp;

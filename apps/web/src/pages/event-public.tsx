@@ -6,6 +6,7 @@ import { get } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Failure, Loading } from '../ui/parts';
 import { EventTrack } from '../ui/track';
+import { Games, Results } from './game';
 import { themeVars } from './home';
 
 export function EventPublic() {
@@ -36,13 +37,16 @@ export function EventPublic() {
       {e.status === 'draft' && <p className="preview">Bu bir ön izleme. Etkinlik yayınlanana kadar yalnızca organizatörler görür.</p>}
       <header className="lead"><div className="lead-in">{e.theme.logoUrl && <img className="lead-logo" src={e.theme.logoUrl} alt="" />}<h1>{e.name} {e.year}</h1><p className="lead-text">{e.tagline}</p><EventTrack event={e} />{e.status === 'published' && eventPhase(e) === 'application' && <Link className="btn btn-event" to={`/etkinlik/${e.slug}/basvuru`}>Başvur</Link>}</div></header>
       <div className="event-body">
+        {e.jamTheme && <Block title="Yarışma teması"><p className="jam-theme">{e.jamTheme.title}</p><Paragraphs text={e.jamTheme.description} /></Block>}
+        {e.resultsPublished && <Results slug={e.slug} />}
+        {e.gameCount > 0 && <Games event={e} />}
         {e.theme.layout.map((k) => blocks[k]?.())}
         {(e.contactEmail || e.contactPhone) && <Block title="İletişim"><p>{e.contactEmail && <a href={`mailto:${e.contactEmail}`}>{e.contactEmail}</a>} {e.contactPhone}</p></Block>}
       </div>
     </article>
   );
 }
-const Block = ({ title, children }: { title: string; children: ReactNode }) => <section className="block"><h2>{title}</h2><div>{children}</div></section>;
+export const Block = ({ title, children }: { title: string; children: ReactNode }) => <section className="block"><h2>{title}</h2><div>{children}</div></section>;
 const Paragraphs = ({ text }: { text: string }) => <>{text.split('\n').filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</>;
 const People = ({ title, list }: { title: string; list: PublicEvent['people'] }) => (list.length ? <Block title={title}><ul className="people">{list.map((p) => <li key={p.fullName + p.role}><b>{p.fullName}</b><span>{ROLE_LABELS[p.role]}</span></li>)}</ul></Block> : null);
 

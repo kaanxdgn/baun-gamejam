@@ -74,3 +74,14 @@ export function inspectMaterial(data: Buffer, name: string, kind: MaterialKind):
   const allowed: Partial<Record<MaterialKind, string>> = { pdf: 'PDF', slides: 'PDF veya PPTX', source: 'ZIP veya düz metin kaynak dosyası', video: 'MP4' };
   throw reject(field, allowed[kind] ? `Bu tür için ${allowed[kind]} yükle` : 'Bu tür için dosya yüklenemez');
 }
+
+/** Masaüstü oyunu .exe ve .dll içerebilir; betik ve kurulum dosyası içeremez. Dosya sunucuda hiçbir zaman çalıştırılmaz. */
+const LAUNCHERS = /\.(scr|com|bat|cmd|msi|ps1|vbs|vbe|wsf|hta|lnk|reg|jar)$/i;
+export function inspectBuild(data: Buffer, html5: boolean) {
+  if (data.includes(EICAR)) throw reject('file', 'Dosya güvenlik kontrolünden geçemedi');
+  const entries = data.subarray(0, 2).toString('latin1') === 'PK' ? zipEntries(data) : null;
+  if (!entries) throw reject('file', 'Oyunu ZIP dosyası olarak yükle');
+  if (entries.some((e) => e.startsWith('/') || e.includes('\\') || e.split('/').includes('..'))) throw reject('file', 'ZIP içinde güvensiz dosya yolu var');
+  if (entries.some((e) => LAUNCHERS.test(e))) throw reject('file', 'ZIP içinde betik veya kurulum dosyası olamaz');
+  if (html5 && !entries.some((e) => /(^|\/)index\.html$/i.test(e))) throw reject('file', 'Tarayıcıda oynanacak oyunun ZIP dosyasında index.html olmalı');
+}

@@ -93,19 +93,20 @@ function OptionLines({ value, error, onChange }: { value: string[]; error?: stri
 }
 
 type Row = { name: string; description: string; minScore: string; maxScore: string; weight: string };
-export function ScoringTab({ e }: { e: ManagedEvent }) {
-  const q = useQuery({ queryKey: ['criteria', e.id], queryFn: () => get<Criterion[]>(`/events/${e.id}/criteria/application`), gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false });
+export function ScoringTab({ e }: { e: ManagedEvent }) { return <><CriteriaEditor e={e} scope="application" /><Locked e={e}><SelectionSettings e={e} /></Locked></>; }
+export function CriteriaEditor({ e, scope }: { e: ManagedEvent; scope: 'application' | 'jury' }) {
+  const q = useQuery({ queryKey: ['criteria', scope, e.id], queryFn: () => get<Criterion[]>(`/events/${e.id}/criteria/${scope}`), gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false });
   if (q.isPending) return <Loading />;
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
-  return <Locked e={e}><CriteriaForm e={e} initial={q.data.map((c) => ({ name: c.name, description: c.description, minScore: String(c.minScore), maxScore: String(c.maxScore), weight: String(c.weight) }))} /><SelectionSettings e={e} /></Locked>;
+  return <Locked e={e}><CriteriaForm e={e} scope={scope} initial={q.data.map((c) => ({ name: c.name, description: c.description, minScore: String(c.minScore), maxScore: String(c.maxScore), weight: String(c.weight) }))} /></Locked>;
 }
-function CriteriaForm({ e, initial }: { e: ManagedEvent; initial: Row[] }) {
-  const f = useForm({ criteria: initial }, criteriaSchema, async (d) => { await api('PUT', `/events/${e.id}/criteria/application`, d); await queryClient.invalidateQueries({ queryKey: ['criteria', e.id] }); toast('Kriterler kaydedildi'); });
+function CriteriaForm({ e, scope, initial }: { e: ManagedEvent; scope: 'application' | 'jury'; initial: Row[] }) {
+  const f = useForm({ criteria: initial }, criteriaSchema, async (d) => { await api('PUT', `/events/${e.id}/criteria/${scope}`, d); await queryClient.invalidateQueries({ queryKey: ['criteria', scope, e.id] }); toast('Kriterler kaydedildi'); });
   const list = f.values.criteria;
   const set = (criteria: Row[]) => f.setValues({ criteria });
   const patch = (i: number, p: Partial<Row>) => set(list.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const total = Math.round(list.reduce((s, c) => s + (Number(c.weight) || 0), 0) * 100) / 100;
-  return <form onSubmit={f.submit} noValidate><h2>Değerlendirme kriterleri</h2><p>Her organizatör bu kriterlere ayrı ayrı puan verir. İlk puandan sonra kriterler kilitlenir.</p>
+  return <form onSubmit={f.submit} noValidate><h2>{scope === 'jury' ? 'Jüri kriterleri' : 'Değerlendirme kriterleri'}</h2><p>{scope === 'jury' ? 'Her jüri üyesi' : 'Her organizatör'} bu kriterlere ayrı ayrı puan verir. İlk puandan sonra kriterler kilitlenir.</p>
     {list.map((c, i) => <div key={i} className="panel criterion"><Field label="Kriter" value={c.name} error={f.errors[`criteria.${i}.name`]} onChange={(v) => patch(i, { name: v.target.value })} /><Field label="En düşük" inputMode="decimal" value={c.minScore} error={f.errors[`criteria.${i}.minScore`]} onChange={(v) => patch(i, { minScore: v.target.value })} /><Field label="En yüksek" inputMode="decimal" value={c.maxScore} error={f.errors[`criteria.${i}.maxScore`]} onChange={(v) => patch(i, { maxScore: v.target.value })} /><Field label="Ağırlık (%)" inputMode="decimal" value={c.weight} error={f.errors[`criteria.${i}.weight`]} onChange={(v) => patch(i, { weight: v.target.value })} /><button type="button" className="btn" onClick={() => set(list.filter((_, k) => k !== i))}>Sil</button></div>)}
     <p className={total === 100 ? undefined : 'note note-error'}>Ağırlık toplamı: {total}. Toplam 100 olmalı.</p><FormError>{f.failure}</FormError>
     <div className="row"><button type="button" className="btn" onClick={() => set([...list, { name: '', description: '', minScore: '0', maxScore: '10', weight: '' }])}>Kriter ekle</button><button className="btn btn-main" disabled={f.busy}>Kriterleri kaydet</button></div></form>;

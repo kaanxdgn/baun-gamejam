@@ -126,6 +126,7 @@ erDiagram
     timestamptz archived_at
     timestamptz created_at
     timestamptz updated_at
+    timestamptz results_finalized_at
   }
   event_themes {
     uuid event_id PK
@@ -546,6 +547,7 @@ erDiagram
     timestamptz applied_at
     uuid created_by
     timestamptz created_at
+    text reason
   }
   teams {
     uuid id PK
@@ -582,6 +584,7 @@ erDiagram
     text reason
     uuid created_by
     timestamptz created_at
+    timestamptz old_deadline
   }
   team_tasks {
     uuid id PK
@@ -645,10 +648,11 @@ erDiagram
     text source_url
     text download_url
     uuid build_file_id
-    bool is_html5
     bool is_final
     uuid submitted_by
     timestamptz submitted_at
+    html5_status html5_status
+    text html5_error
   }
 ```
 

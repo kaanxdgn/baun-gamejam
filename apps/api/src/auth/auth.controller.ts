@@ -13,13 +13,13 @@ import { SessionService } from './session.service';
 export class AuthController {
   constructor(private readonly auth: AuthService, private readonly sessions: SessionService) {}
 
-  @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('register') @HttpCode(202)
+  @Public() @Throttle({ default: { limit: 60, ttl: 60_000 } }) @Post('register') @HttpCode(202)
   register(@ZBody(registerSchema) body: z.infer<typeof registerSchema>, @Req() req: AppRequest) { return this.auth.register(body, req.ip); }
 
-  @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('forgot-password') @HttpCode(202)
+  @Public() @Throttle({ default: { limit: 30, ttl: 60_000 } }) @Post('forgot-password') @HttpCode(202)
   forgot(@ZBody(forgotSchema) body: z.infer<typeof forgotSchema>) { return this.auth.forgotPassword(body.email); }
 
-  @Public() @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Post('complete-token') @HttpCode(204)
+  @Public() @Throttle({ default: { limit: 60, ttl: 60_000 } }) @Post('complete-token') @HttpCode(204)
   async completeToken(@ZBody(completeTokenSchema) body: z.infer<typeof completeTokenSchema>, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     this.sessions.setCookie(res, (await this.auth.completeToken(body, req)).token);
   }

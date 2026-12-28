@@ -1,6 +1,7 @@
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useId, useState } from 'react';
 import { z } from 'zod';
 import { ApiError, errorText } from '../lib/api';
+import { fromInput, toInput } from '../lib/format';
 
 /** Metin alanlarını save içinde sayıya çeviren formlar için; denetimi sunucu yapar. */
 export const anyShape = z.looseObject({});
@@ -50,6 +51,8 @@ export function Field({ label, hint, error, ...input }: FieldProps & InputHTMLAt
     </div>
   );
 }
+/** ISO tarih alıp verir; Türkiye saatiyle gösterir. */
+export const TimeField = ({ value, onChange, ...p }: FieldProps & { value: string | null; disabled?: boolean; onChange: (iso: string | null) => void }) => <Field type="datetime-local" value={toInput(value)} onChange={(e) => onChange(fromInput(e.target.value))} {...p} />;
 export function TextArea({ label, hint, error, ...input }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const id = useId();
   return (
