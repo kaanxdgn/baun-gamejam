@@ -26,7 +26,10 @@ export const userListQuery = pageQuery.extend({
   dir: z.enum(['asc', 'desc']).default('desc'),
 });
 export const assignRoleSchema = z.object({ email, role: z.enum(ASSIGNABLE_ROLES) });
+const months = z.coerce.number('Ay sayısı yaz').int().min(1, 'En az 1 ay').max(120, 'En fazla 120 ay');
+export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Şifreni yaz').max(128) });
 export const appSettingsSchema = z.object({
+  retention: z.object({ transcriptMonths: months, applicantMonths: months, mailMonths: months }),
   studentEmailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Alan adı örneği: ogr.universite.edu.tr')).min(1, 'En az bir alan adı gerekli').max(10),
 });
 export const auditQuery = pageQuery.extend({ action: z.string().trim().max(60).default('') });

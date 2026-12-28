@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import { dirname, extname, join, posix, resolve, sep } from 'node:path';
@@ -37,7 +38,7 @@ const list = (zip: yauzl.ZipFile) => new Promise<yauzl.Entry[]>((ok, no) => {
 
 /** ZIP'i geçici klasöre açar, bütün denetimler geçerse yerine taşır. Yarım açılmış oyun hiçbir zaman sunulmaz. */
 export async function extractHtml5(zipPath: string, target: string) {
-  const temp = `${target}.tmp`;
+  const temp = `${target}.${randomUUID()}.tmp`;
   await rm(temp, { recursive: true, force: true });
   const zip = await open(zipPath);
   try {

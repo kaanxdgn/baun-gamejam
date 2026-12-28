@@ -124,6 +124,7 @@ export interface ApplicationReviews {
 }
 
 export interface Applications {
+  anonymized_at: Timestamp | null;
   category: ParticipantCategory;
   class_year: number;
   created_at: Generated<Timestamp>;
@@ -497,6 +498,11 @@ export interface FeeRates {
   user_id: string;
 }
 
+export interface FileBlobs {
+  data: Buffer;
+  storage_key: string;
+}
+
 export interface Files {
   created_at: Generated<Timestamp>;
   deleted_at: Timestamp | null;
@@ -854,6 +860,7 @@ export interface Users {
   created_at: Generated<Timestamp>;
   email: string;
   email_verified_at: Timestamp | null;
+  erased_at: Timestamp | null;
   full_name: string;
   github_url: string | null;
   id: Generated<string>;
@@ -911,6 +918,7 @@ export interface DB {
   events: Events;
   faculties: Faculties;
   fee_rates: FeeRates;
+  file_blobs: FileBlobs;
   files: Files;
   game_results: GameResults;
   game_screenshots: GameScreenshots;
