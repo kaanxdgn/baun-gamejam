@@ -35,6 +35,7 @@ function Overview({ t, base, reload }: P) {
   const [editing, setEditing] = useState(false);
   return <>
     {t.profile && <p className="pre">{t.profile}</p>}{t.repoUrl && <p><a href={t.repoUrl} target="_blank" rel="noopener noreferrer nofollow">Kaynak kodu deposu</a></p>}
+    {(t.workspace || t.equipment.length > 0) && <p>{t.workspace && `Çalışma alanınız: ${t.workspace}. `}{t.equipment.length > 0 && `Size verilen ekipman: ${t.equipment.join(', ')}.`}</p>}
     <h2>Üyeler</h2><ul className="lines">{t.members.map((m) => <li key={m.id}><div><b>{m.fullName}</b><span>{CATEGORIES[m.category]}</span></div>{t.isMember ? <Duty key={m.duty} url={`${base}/members/${m.id}`} name={m.fullName} duty={m.duty} reload={reload} /> : <span>{m.duty}</span>}</li>)}</ul>
     {t.isMember && (editing ? <TeamForm t={t} base={base} onDone={async () => { await reload(); setEditing(false); }} /> : <button className="btn" onClick={() => setEditing(true)}>Takım bilgilerini düzenle</button>)}
     {t.creative.length > 0 && <section><h2>Yaratıcı girdileriniz</h2><p>Yalnızca bu takımın üyeleri görür.</p><div className="grid">{t.creative.map((c) => <div key={c.fullName} className="panel"><b>{c.fullName}</b>{c.inputs.map((i) => <div key={i.label} className="inputs">{i.type === 'color' ? i.values.map((v, k) => <span key={k} className="swatch"><i style={{ background: v }} />{v}</span>) : i.values.map((v, k) => <p key={k}>{v}</p>)}</div>)}</div>)}</div></section>}

@@ -21,6 +21,9 @@ const auth = () => import('./pages/auth');
 const admin = () => import('./pages/admin');
 const events = () => import('./pages/events');
 
+const gallery = () => import('./pages/gallery');
+const certificates = () => import('./pages/certificates');
+
 const router = createBrowserRouter([{
   element: <Shell />,
   errorElement: <div className="state"><h1>Bu sayfa açılamadı</h1><a href="/">Etkinliklere dön</a></div>,
@@ -28,6 +31,8 @@ const router = createBrowserRouter([{
     { path: '/', element: <Home /> },
     { path: '/etkinlik/:slug', element: page(() => import('./pages/event-public'), 'EventPublic') },
     { path: '/etkinlik/:slug/oyun/:gameSlug', element: page(() => import('./pages/game'), 'GamePage') },
+    { path: '/etkinlik/:slug/galeri', element: page(gallery, 'Gallery') }, { path: '/etkinlik/:slug/duvar', element: page(gallery, 'Wall') },
+    { path: '/arsiv', element: page(() => import('./pages/archive'), 'Archive') }, { path: '/belge', element: page(certificates, 'VerifyCertificate') }, { path: '/belge/:serial', element: page(certificates, 'VerifyCertificate') },
     { path: '/giris', element: page(auth, 'Login') }, { path: '/kayit', element: page(auth, 'Register') }, { path: '/sifremi-unuttum', element: page(auth, 'Forgot') },
     { path: '/hesap-etkinlestir', element: page(auth, 'Activate') }, { path: '/sifre-yenile', element: page(auth, 'ResetPassword') },
     { element: <RequireUser />, children: [
@@ -36,6 +41,7 @@ const router = createBrowserRouter([{
       { path: '/kamp/:eventId', element: page(() => import('./pages/camp'), 'Camp') }, { path: '/kamp/:eventId/egitim/:trainingId', element: page(() => import('./pages/training'), 'Training') },
       { path: '/kamp/:eventId/takim/:teamId', element: page(() => import('./pages/team'), 'Team') }, { path: '/kamp/:eventId/juri/:gameId', element: page(() => import('./pages/jury'), 'JuryGamePage') },
       { path: '/kamp/:eventId/yoklama/:sessionId', element: page(() => import('./pages/roster'), 'RosterPage') }, { path: '/yoklama', element: page(() => import('./pages/check-in'), 'CheckIn') },
+      { path: '/bildirimler', element: page(() => import('./pages/notices'), 'Notices') }, { path: '/belgelerim', element: page(certificates, 'MyCertificates') }, { path: '/yillar', element: page(() => import('./pages/event-reports'), 'YearsPage') },
       { path: '/profil', element: page(() => import('./pages/profile'), 'Profile') }, { path: '/sifre-degistir', element: page(auth, 'ChangePasswordPage') },
     ] },
     { element: <RequireUser admin />, children: [{ path: '/yonetim', element: page(admin, 'Admin') }] },

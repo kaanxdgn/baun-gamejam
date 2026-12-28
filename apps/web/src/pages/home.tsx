@@ -38,7 +38,7 @@ export function Home() {
       )}
       {others.length > 0 && (
         <section className="wrap">
-          <h2>Diğer etkinlikler</h2>
+          <div className="row row-between"><h2>Diğer etkinlikler</h2><Link to="/arsiv">Arşivde ara</Link></div>
           <ul className="posters">
             {others.map((e) => (
               <li key={e.id} style={themeVars(e)}>

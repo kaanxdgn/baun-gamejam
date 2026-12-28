@@ -1,4 +1,4 @@
-import { ATTENDANCE_STATUS, type Earning, EARNING_STATUS, minutesSchema, type MyAttendance, STAFF_ROLES, type TrainingRow } from '@gj/shared';
+import { type Announcement, ATTENDANCE_STATUS, type Earning, EARNING_STATUS, minutesSchema, type MyAttendance, STAFF_ROLES, type TrainingRow } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -19,12 +19,12 @@ export function useEventRoles() {
 export function Camp() {
   const { eventId, name, has, manages } = useEventRoles();
   const [params, setParams] = useSearchParams();
-  const tabs = [['program', 'Program'], ['yarisma', 'Yarışma'], ...(has('participant') ? [['girdiler', 'Yaratıcı girdilerim']] : []), ...(has('jury') ? [['juri', 'Jüri']] : []), ...(manages || has('instructor', 'assistant_instructor') ? [['destek', 'Destek talepleri']] : []), ...(has('participant') ? [['devam', 'Devam durumum']] : []), ...(has('instructor', 'assistant_instructor') ? [['hakedis', 'Hakedişlerim']] : [])];
+  const tabs = [['program', 'Program'], ['duyurular', 'Duyurular'], ['yarisma', 'Yarışma'], ...(has('participant') ? [['girdiler', 'Yaratıcı girdilerim']] : []), ...(has('jury') ? [['juri', 'Jüri']] : []), ...(manages || has('instructor', 'assistant_instructor') ? [['destek', 'Destek talepleri']] : []), ...(has('participant') ? [['devam', 'Devam durumum']] : []), ...(has('instructor', 'assistant_instructor') ? [['hakedis', 'Hakedişlerim']] : [])];
   const tab = params.get('bolum') ?? 'program';
   return (
     <div className="wrap"><h1>{name}</h1>{manages && <p><Link to={`/panel/etkinlik/${eventId}?bolum=egitimler`}>Eğitimleri yönet</Link></p>}
       {tabs.length > 1 && <nav className="tabs" aria-label="Kamp bölümleri">{tabs.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</nav>}
-      {tab === 'yarisma' ? <JamTab id={eventId} /> : tab === 'girdiler' ? <CreativeTab id={eventId} /> : tab === 'juri' ? <JuryTab id={eventId} /> : tab === 'destek' ? <SupportTab id={eventId} /> : tab === 'devam' ? <Attendance id={eventId} /> : tab === 'hakedis' ? <Earnings id={eventId} /> : <Program id={eventId} />}</div>
+      {tab === 'duyurular' ? <News id={eventId} /> : tab === 'yarisma' ? <JamTab id={eventId} /> : tab === 'girdiler' ? <CreativeTab id={eventId} /> : tab === 'juri' ? <JuryTab id={eventId} /> : tab === 'destek' ? <SupportTab id={eventId} /> : tab === 'devam' ? <Attendance id={eventId} /> : tab === 'hakedis' ? <Earnings id={eventId} /> : <Program id={eventId} />}</div>
   );
 }
 
@@ -63,4 +63,12 @@ function Earnings({ id }: { id: string }) {
 function ActualForm({ eventId, e, onDone }: { eventId: string; e: Earning; onDone: () => void }) {
   const f = useForm({ minutes: String(e.actualMinutes ?? e.plannedMinutes) }, minutesSchema, async (d) => { await api('PUT', `/events/${eventId}/earnings/${e.id}/actual`, d); toast('Süre bildirildi'); onDone(); });
   return <form className="inline-form" onSubmit={f.submit} noValidate><Field label="Gerçekleşen süre (dakika)" inputMode="numeric" {...f.field('minutes')} /><button className="btn btn-main" disabled={f.busy}>Bildir</button><FormError>{f.failure}</FormError></form>;
+}
+
+function News({ id }: { id: string }) {
+  const q = useQuery({ queryKey: ['announcements', id], queryFn: () => get<Announcement[]>(`/events/${id}/announcements`) });
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Failure error={q.error} retry={q.refetch} />;
+  const list = q.data.filter((a) => a.published);
+  return !list.length ? <Empty title="Henüz duyuru yok" /> : <>{list.map((a) => <article key={a.id} className="answer"><h2>{a.title}</h2><small>{formatDateTime(a.publishAt)}</small><p className="pre">{a.body}</p></article>)}</>;
 }

@@ -1,6 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { api, queryClient, useMe } from '../lib/api';
+import { api, get, queryClient, useMe } from '../lib/api';
 import { Failure, Loading, toast, Toasts } from './parts';
 
 type Mode = 'light' | 'dark';
@@ -28,17 +29,24 @@ export function Shell() {
         <button className="btn menu-btn" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>Menü</button>
         <nav id="menu" className={open ? 'menu open' : 'menu'} aria-label="Ana menü">
           <NavLink to="/" end>Etkinlikler</NavLink>
-          {me && <NavLink to="/panel">Panelim</NavLink>}
+          <NavLink to="/arsiv">Arşiv</NavLink>
+          {me && <><NavLink to="/panel">Panelim</NavLink><Bell /><NavLink to="/belgelerim">Belgelerim</NavLink></>}
           {me?.isSystemAdmin && <NavLink to="/yonetim">Yönetim</NavLink>}
           {me ? <><NavLink to="/profil">{me.fullName}</NavLink><button className="link" onClick={logout}>Çıkış yap</button></> : <><NavLink to="/giris">Giriş yap</NavLink><NavLink to="/kayit">Hesap aç</NavLink></>}
           <button className="link" onClick={toggle}>{mode === 'dark' ? 'Açık tema' : 'Koyu tema'}</button>
         </nav>
       </header>
       <main id="icerik" tabIndex={-1}><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
-      <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir.</footer>
+      <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link></footer>
       <Toasts />
     </>
   );
+}
+
+function Bell() {
+  const { data } = useQuery({ queryKey: ['unread'], queryFn: () => get<{ count: number }>('/notifications/unread'), refetchInterval: 45_000 });
+  const n = data?.count ?? 0;
+  return <NavLink to="/bildirimler">Bildirimler{n > 0 && <span className="count"><span className="sr">, okunmamış: </span>{n > 99 ? '99+' : n}</span>}</NavLink>;
 }
 
 /** Yalnızca gezinmeyi yönlendirir; asıl yetki kontrolü sunucudadır. */
