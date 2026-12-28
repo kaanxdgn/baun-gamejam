@@ -13,6 +13,8 @@ const schema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** Boşsa apps/api/var/uploads. Üretimde kalıcı bir disk olmalıdır. */
   UPLOAD_DIR: z.string().optional().transform((v) => v || undefined),
+  /** HTML5 oyunlarının sunulduğu ayrı adres (ör. https://oyun.site.com). Boşsa ana adres kullanılır; oyunlar yine kum havuzunda açılır. */
+  GAMES_ORIGIN: z.string().optional().transform((v) => (v ? new URL(v).origin : undefined)),
   GITHUB_API_URL: z.url().default('https://api.github.com'),
   /** İsteğe bağlı; yalnızca GitHub'ın saatlik istek sınırını yükseltir. */
   GITHUB_TOKEN: z.string().optional().transform((v) => v || undefined),

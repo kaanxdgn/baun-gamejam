@@ -2,11 +2,17 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DEFAULT_FIELDS, type Role } from '@gj/shared';
+import sharp from 'sharp';
 import { hashPassword } from '../common/crypto';
 import { API_ROOT, loadEnvFile } from '../config';
-import { writeFields } from '../events/config.service';
+import { readCriteria, writeFields } from '../events/config.service';
 import { createDatabase, type Trx } from './database';
+import { buildTeams } from '../jam/team-builder';
+import { evaluationTotals } from '../jam/games.service';
+import { rankGames } from '../jam/ranking';
+import { slugify } from '../events/slug';
 import { samplePdf } from './sample-pdf';
+import { sampleGame } from './sample-zip';
 
 /** Bütün kişiler, numaralar ve adresler uydurmadır. E-postalar gerçek kimseye ulaşmayan example.com altındadır. */
 const PEOPLE = {
@@ -60,10 +66,17 @@ export async function seed(url: string, password: string) {
         days: [-420, -400, -395, -385, -380, -379, -377, -375], programmers: 16, designers: 8, colors: ['#b3261e', '#2fc4b2', '#fff8f6', '#33100d'],
       });
 
+      const mini = await event(trx, ids.yonetici, {
+        slug: `mini-jam-${year}`, name: 'Mini Jam', year, tagline: 'Oyunlar teslim edildi, jüri değerlendiriyor',
+        description: 'Hafta sonuna sığan küçük yarışma. Teslim edilen oyunları tarayıcıda oynayabilir ve favorine oy verebilirsin.',
+        days: [-60, -50, -45, -40, -36, -6, -3, 6], programmers: 16, designers: 8, colors: ['#0f4c75', '#f9b233', '#f5fafe', '#0b2436'],
+      });
+
       const staff: [Person, Role][] = [['organizator', 'organizer'], ['organizator2', 'organizer'], ['egitmen', 'instructor'], ['egitmen2', 'instructor'], ['yardimci', 'assistant_instructor'], ['juri', 'jury'], ['juri2', 'jury']];
       // Aynı kişinin farklı etkinliklerde farklı rolleri: Selin Korkmaz kış etkinliğinde jüri, güzde organizatör.
       await grant(trx, open, [['organizator', 'organizer'], ['egitmen', 'instructor'], ['yardimci', 'assistant_instructor'], ['organizator2', 'jury'], ['juri', 'jury']], ids);
       await grant(trx, running, [['organizator2', 'organizer'], ['egitmen2', 'instructor'], ['yardimci', 'assistant_instructor'], ['juri', 'jury'], ['katilimci', 'participant']], ids);
+      await grant(trx, mini, [['organizator', 'organizer'], ['egitmen', 'instructor'], ['juri', 'jury'], ['juri2', 'jury']], ids);
       await grant(trx, done, [...staff, ['katilimci', 'participant']], ids);
       const passwordOf = { password_hash: passwordHash, status: 'active' as const, email_verified_at: new Date() };
       const students: string[] = [];
@@ -75,6 +88,12 @@ export async function seed(url: string, password: string) {
       for (const [n, name] of CAMPERS.entries()) campers.push((await trx.insertInto('users').values({ email: `kampci${n + 1}@ogrenci.example.com`, full_name: name, ...passwordOf }).returning('id').executeTakeFirstOrThrow()).id);
       await applicants(trx, running, campers, 'accepted', [], 99);
       await camp(trx, running, ids, campers);
+      await creative(trx, running, campers.slice(0, 21));
+      await trx.insertInto('jam_themes').values({ event_id: running, title: 'Geri dönen her şey', description: 'Bu metin yarışma başlayana kadar yalnızca organizatörlere görünür.', reveal_at: at(5, 10) }).execute();
+      for (const [eventId, day, kind] of [[mini, -46, 'judging'], [done, -396, 'finished']] as const) {
+        await applicants(trx, eventId, campers, 'accepted', [], 99, day);
+        await jam(trx, eventId, kind, ids, campers);
+      }
       await trx.updateTable('events').set({ status: 'archived', archived_at: at(-370) }).where('id', '=', done).execute();
     });
   } finally {
@@ -84,7 +103,7 @@ export async function seed(url: string, password: string) {
 
 const STUDENTS = ['Zeynep Aydın', 'Emir Kılıç', 'Elif Çetin', 'Yusuf Koç', 'Azra Polat', 'Kerem Özkan', 'Melis Güneş', 'Baran Tekin', 'Duru Aslan', 'Arda Şimşek', 'Nehir Avcı', 'Efe Bozkurt', 'Lina Yavuz', 'Can Erdoğdu', 'Mira Taş', 'Ali Rüzgâr'];
 
-async function applicants(trx: Trx, eventId: string, userIds: string[], status: 'submitted' | 'rejected' | 'accepted', reviewers: string[], offset: number) {
+async function applicants(trx: Trx, eventId: string, userIds: string[], status: 'submitted' | 'rejected' | 'accepted', reviewers: string[], offset: number, confirmDay = -16) {
   const departments = await trx.selectFrom('departments').select(['id', 'faculty_id', 'name']).orderBy('name').execute();
   const criteria = await trx.selectFrom('evaluation_criteria').select('id').where('event_id', '=', eventId).where('scope', '=', 'application').execute();
   const root = process.env.UPLOAD_DIR ? resolve(process.env.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads');
@@ -107,7 +126,7 @@ async function applicants(trx: Trx, eventId: string, userIds: string[], status: 
     }).returning('id').executeTakeFirstOrThrow();
     await trx.insertInto('role_assignments').values({ user_id: userId, role: 'applicant', event_id: eventId }).execute();
     if (status === 'accepted') {
-      await trx.insertInto('invitations').values({ application_id: id, status: 'confirmed', respond_by: at(-14, 23), responded_at: at(-16) }).execute();
+      await trx.insertInto('invitations').values({ application_id: id, status: 'confirmed', respond_by: at(confirmDay + 2, 23), responded_at: at(confirmDay) }).execute();
       await trx.insertInto('role_assignments').values({ user_id: userId, role: 'participant', event_id: eventId }).onConflict((oc) => oc.columns(['user_id', 'role', 'event_id']).doNothing()).execute();
     }
     for (const reviewer of i % 5 === 4 ? [] : reviewers) {
@@ -143,6 +162,85 @@ async function camp(trx: Trx, eventId: string, ids: Record<Person, string>, camp
     if (!k) await trx.insertInto('training_answers').values({ question_id: q.id, author_id: ids.egitmen2, body: 'Rigidbody fizik motoruna uyar ve çarpışmaları hesaba katar, Transform nesneyi doğrudan taşır.' }).execute();
     await trx.insertInto('training_ratings').values(campers.slice(0, 6).map((user_id, i) => ({ training_id: id, user_id, rating: 3 + (i % 3), comment: i === 1 ? 'Örnekler anlaşılırdı.' : null }))).execute();
   }
+}
+
+const WORDS = ['ada', 'yankı', 'pusula', 'köprü', 'fener', 'rüzgâr', 'tohum', 'gölge', 'harita', 'saat'];
+const COLORS = ['#e4572e', '#17bebb', '#ffc914', '#2e282a', '#76b041', '#6a4c93'];
+async function creative(trx: Trx, eventId: string, people: string[]) {
+  await trx.insertInto('creative_inputs').values(people.flatMap((user_id, i) => [
+    { event_id: eventId, user_id, kind: 'kavram', position: 1, value: WORDS[i % 10] }, { event_id: eventId, user_id, kind: 'kavram', position: 2, value: WORDS[(i * 3 + 4) % 10] },
+    { event_id: eventId, user_id, kind: 'renk', position: 1, value: COLORS[i % 6] }, { event_id: eventId, user_id, kind: 'renk', position: 2, value: COLORS[(i + 2) % 6] },
+    { event_id: eventId, user_id, kind: 'cumle', position: 1, value: `Kahraman, kaybettiği ${WORDS[(i + 5) % 10]} için yola çıkar.` },
+  ])).execute();
+}
+
+const GAMES: [team: string, game: string, genre: string, about: string][] = [
+  ['Zeytin Dalı', 'Son Hasat', 'Refleks', 'Fırtına gelmeden düşen zeytinleri topla. Her sepet, bir sonraki hasadı hızlandırır.'], ['Kırık Pusula', 'Kuzeyi Unut', 'Bulmaca', 'Pusulanın yanlış yönü gösterdiği bir adada, haritayı kendi izlerinle yeniden çiz.'],
+  ['Gece Vardiyası', 'Fenerci', 'Macera', 'Terk edilmiş bir feneri tek başına çalıştır ve gemileri kıyıya ulaştır.'], ['Yedi Piksel', 'Küçük Dev', 'Platform', 'Yalnızca yedi piksel boyunda bir devin şehre geri dönüşü.'],
+  ['Çay Molası', 'Demlik', 'Yönetim', 'Kalabalık bir istasyonda doğru çayı doğru yolcuya yetiştir.'], ['Rüzgârgülü', 'Uçurtma Hattı', 'Uçuş', 'Uçurtmanı elektrik tellerinin arasından geçirip kayıp mektupları taşı.'],
+  ['Taş Kâğıt', 'Origami Savaşı', 'Strateji', 'Katladığın kâğıtların biçimi, ordunun gücünü belirler.'], ['Mavi Ekran', 'Hata Ayıkla', 'Bulmaca', 'Bir bilgisayarın içinde dolaş, bozuk satırları bulup yerine koy.'],
+];
+const hex = (n: number) => COLORS[n % COLORS.length];
+
+/** Takımlar, teslimler ve jüri puanları. judging: değerlendirme ve halk oylaması sürüyor; finished: sonuçlar kesinleşmiş. */
+async function jam(trx: Trx, eventId: string, kind: 'judging' | 'finished', ids: Record<Person, string>, people: string[]) {
+  const e = await trx.selectFrom('events').selectAll().where('id', '=', eventId).executeTakeFirstOrThrow();
+  const [starts, ends] = [e.jam_starts_at!, e.jam_ends_at!];
+  const cats = await trx.selectFrom('applications as a').innerJoin('users as u', 'u.id', 'a.user_id').select(['a.user_id', 'a.category', 'u.full_name']).where('a.event_id', '=', eventId).where('a.user_id', 'in', people).execute();
+  await creative(trx, eventId, people);
+  const rules = { count: 8, programmers: 2, designers: 1 }, seed = `ornek-${kind}`;
+  const built = buildTeams(cats.map((c) => ({ userId: c.user_id, fullName: c.full_name, category: c.category })), rules, seed);
+  if (!built.ok) throw new Error(built.message);
+  const generation = await trx.insertInto('team_generations').values({ event_id: eventId, seed, rules: JSON.stringify(rules), proposal: JSON.stringify({ teams: built.teams, extras: 0 }), created_by: ids.organizator, applied_at: starts }).returning('id').executeTakeFirstOrThrow();
+  await trx.insertInto('jam_themes').values({ event_id: eventId, title: kind === 'judging' ? 'Yarım kalan' : 'Son bir şans', description: 'Temayı mekaniğe, hikâyeye veya görsele taşıyabilirsiniz.', reveal_at: starts }).execute();
+  const root = process.env.UPLOAD_DIR ? resolve(process.env.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads');
+  const file = async (data: Buffer, o: { owner: string; purpose: string; visibility: 'public' | 'team'; ext: string; mime: string; name: string }) => {
+    const key = `${randomUUID()}.${o.ext}`;
+    await writeFile(join(root, key), data, { mode: 0o600 });
+    return (await trx.insertInto('files').values({ owner_id: o.owner, event_id: eventId, purpose: o.purpose, visibility: o.visibility, original_name: o.name, storage_key: key, mime_type: o.mime, size_bytes: data.length, sha256: createHash('sha256').update(data).digest() }).returning('id').executeTakeFirstOrThrow()).id;
+  };
+  const gameIds: string[] = [];
+  for (const [i, t] of built.teams.entries()) {
+    const [teamName, name, genre, about] = GAMES[(i + (kind === 'judging' ? 3 : 0)) % GAMES.length];
+    const members = t.members.map((m) => m.userId);
+    const team = await trx.insertInto('teams').values({ event_id: eventId, name: teamName, profile: 'Örnek takım.', generation_id: generation.id }).returning('id').executeTakeFirstOrThrow();
+    await trx.insertInto('team_members').values(t.members.map((m, k) => ({ team_id: team.id, event_id: eventId, user_id: m.userId, category: m.category, duty: m.category === 'designer' ? 'Görsel tasarım' : k ? 'Oynanış programlama' : 'Bölüm tasarımı', joined_at: starts }))).execute();
+    await trx.insertInto('team_tasks').values([{ team_id: team.id, title: 'Ana döngüyü kur', status: 'done', assignee_id: members[0], created_by: members[0] }, { team_id: team.id, title: 'Ses efektlerini ekle', status: 'done', assignee_id: members[2], created_by: members[0] }]).execute();
+    await trx.insertInto('devlogs').values({ team_id: team.id, author_id: members[1], title: 'İlk oynanabilir sürüm', body: 'Temel mekanik çalışıyor. Yarın zorluk ayarı ve sesler var.', created_at: new Date(starts.getTime() + 20 * 3600_000) }).execute();
+    const cover = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="${hex(i)}"/><circle cx="${200 + i * 70}" cy="${190 + (i % 3) * 60}" r="${90 + i * 9}" fill="${hex(i + 2)}"/><path d="M0 540 L${260 + i * 40} ${330 - (i % 4) * 25} L560 540Z" fill="${hex(i + 4)}"/><path d="M380 540 L${650 + i * 15} ${280 + (i % 3) * 30} L960 540Z" fill="${hex(i + 1)}"/></svg>`)).webp({ quality: 85 }).toBuffer();
+    const coverId = await file(cover, { owner: members[0], purpose: 'game_cover', visibility: 'public', ext: 'webp', mime: 'image/webp', name: 'kapak.webp' });
+    const g = await trx.insertInto('games').values({ event_id: eventId, team_id: team.id, slug: slugify(name), name, description: about, genre, engine: 'HTML5 Canvas', technologies: ['JavaScript', 'Aseprite'], instructions: 'Sol ve sağ ok tuşları veya fare.', cover_file_id: coverId, published_at: ends, published_by: ids.organizator }).returning('id').executeTakeFirstOrThrow();
+    const build = await file(sampleGame(name, hex(i)), { owner: members[0], purpose: 'game_build', visibility: 'team', ext: 'zip', mime: 'application/zip', name: `${slugify(name)}.zip` });
+    await trx.insertInto('game_submissions').values([
+      { game_id: g.id, version_no: 1, notes: 'İlk sürüm', source_url: 'https://github.com/example/ornek-oyun', submitted_by: members[0], submitted_at: new Date(ends.getTime() - 20 * 3600_000) },
+      { game_id: g.id, version_no: 2, notes: 'Denge ayarları ve sesler', build_file_id: build, html5_status: 'pending', is_final: true, submitted_by: members[1], submitted_at: new Date(ends.getTime() - (i + 1) * 1800_000) },
+    ]).execute();
+    gameIds.push(g.id);
+  }
+  const criteria = await readCriteria(trx, eventId, 'jury');
+  for (const [j, jury] of [ids.juri, ids.juri2].entries()) for (const [i, game] of gameIds.entries()) {
+    if (kind === 'judging' && (j === 1 || i > 2)) continue;
+    const { id } = await trx.insertInto('jury_evaluations').values({ event_id: eventId, game_id: game, jury_id: jury, feedback: 'Fikir net ve kontroller tepkili. Öğretici bölüm biraz daha kısa olabilir.' }).returning('id').executeTakeFirstOrThrow();
+    await trx.insertInto('jury_scores').values(criteria.map((c, k) => ({ evaluation_id: id, event_id: eventId, criterion_id: c.id, score: 5 + ((i * 3 + k * 2 + j) % 6) }))).execute();
+    await trx.updateTable('jury_evaluations').set({ status: 'submitted', submitted_at: new Date(ends.getTime() + 86_400_000) }).where('id', '=', id).execute();
+  }
+  if (kind === 'judging') {
+    await trx.updateTable('events').set({ settings: JSON.stringify({ ...(e.settings as object), voting: { enabled: true, startsAt: ends.toISOString(), endsAt: at(5, 18).toISOString(), audience: 'all' } }) }).where('id', '=', eventId).execute();
+    await trx.insertInto('awards').values([{ event_id: eventId, name: 'Birincilik', kind: 'overall', place: 1, sort_order: 0 }, { event_id: eventId, name: 'Halkın favorisi', kind: 'public_vote', sort_order: 1 }]).execute();
+    return;
+  }
+  const totals = await evaluationTotals(trx, { eventId });
+  const ranked = rankGames(gameIds.map((id, i) => ({ id, name: GAMES[i][1], evaluations: totals.filter((x) => x.gameId === id) })), criteria, 'criteria');
+  await trx.insertInto('game_results').values(ranked.map((r) => ({ game_id: r.id, event_id: eventId, final_score: r.score, rank: r.rank, tie_break_note: r.note, calculated_at: new Date(ends.getTime() + 2 * 86_400_000) }))).execute();
+  await trx.insertInto('public_votes').values(people.slice(0, 12).map((voter_id, i) => ({ event_id: eventId, voter_id, game_id: gameIds[i % 5 === 0 ? 1 : i % 3] }))).execute();
+  const visual = (id: string) => totals.filter((x) => x.gameId === id).reduce((n, x) => n + x.parts[criteria[1].id], 0);
+  const bestVisual = [...ranked].sort((a, b) => visual(b.id) - visual(a.id))[0].id;
+  const favorite = (await trx.selectFrom('public_votes').select(['game_id', (eb) => eb.fn.countAll<string>().as('n')]).where('event_id', '=', eventId).groupBy('game_id').orderBy('n', 'desc').orderBy('game_id').limit(1).executeTakeFirstOrThrow()).game_id;
+  await trx.insertInto('awards').values([
+    ...['Birincilik', 'İkincilik', 'Üçüncülük'].map((name, i) => ({ event_id: eventId, name, kind: 'overall', place: i + 1, winner_game_id: ranked[i].id, sort_order: i })),
+    { event_id: eventId, name: 'En iyi görsel ve ses', kind: 'criterion', criterion_id: criteria[1].id, winner_game_id: bestVisual, sort_order: 3 }, { event_id: eventId, name: 'Halkın favorisi', kind: 'public_vote', winner_game_id: favorite, sort_order: 4 },
+  ]).execute();
+  await trx.updateTable('events').set({ results_finalized_at: new Date(ends.getTime() + 2 * 86_400_000) }).where('id', '=', eventId).execute();
 }
 
 interface EventSeed { slug: string; name: string; year: number; tagline: string; description: string; days: number[]; programmers: number; designers: number; colors: [string, string, string, string] }

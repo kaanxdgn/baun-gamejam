@@ -82,6 +82,7 @@ export interface PublicEvent extends EventSummary {
   description: string; rules: string; contactEmail: string | null; contactPhone: string | null;
   faqs: { question: string; answer: string }[];
   people: { fullName: string; role: Role }[];
+  jamTheme: { title: string; description: string } | null; gameCount: number; resultsPublished: boolean;
 }
 export interface ManagedEvent extends EventSummary {
   description: string; rules: string; contactEmail: string | null; contactPhone: string | null; version: number; settings: EventSettings; faqs: { question: string; answer: string }[];

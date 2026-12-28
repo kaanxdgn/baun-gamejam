@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../common/e
 import { DATABASE, type Database, type Queryable, type Trx } from '../db/database';
 import type { Events, EventThemes } from '../db/types';
 import { writeFields } from './config.service';
+import { slugify } from './slug';
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
@@ -26,11 +27,6 @@ function toSummary(e: Selectable<Events>, theme: EventTheme): EventSummary {
     trainingStartsAt: iso(e.training_starts_at), trainingEndsAt: iso(e.training_ends_at), jamStartsAt: iso(e.jam_starts_at), jamEndsAt: iso(e.jam_ends_at), resultsAt: iso(e.results_at),
     programmerQuota: e.programmer_quota, designerQuota: e.designer_quota, theme,
   };
-}
-
-export function slugify(name: string) {
-  const map: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
-  return name.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => map[c]).normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'etkinlik';
 }
 
 @Injectable()
@@ -60,9 +56,13 @@ export class EventsService {
       this.db.selectFrom('role_assignments as r').innerJoin('users as u', 'u.id', 'r.user_id').select(['u.full_name as fullName', 'r.role'])
         .where('r.event_id', '=', e.id).where('r.role', 'in', ['organizer', 'instructor', 'assistant_instructor', 'jury']).orderBy('u.full_name').execute(),
     ]);
+    const [jamTheme, games] = await Promise.all([
+      this.db.selectFrom('jam_themes').select(['title', 'description']).where('event_id', '=', e.id).where('reveal_at', '<=', new Date()).executeTakeFirst(),
+      this.db.selectFrom('games').select((eb) => eb.fn.countAll<string>().as('n')).where('event_id', '=', e.id).where('published_at', 'is not', null).executeTakeFirstOrThrow(),
+    ]);
     const { visibility } = settingsOf(e);
     const layout = visibility.schedule ? summary.theme.layout : summary.theme.layout.filter((b) => b !== 'schedule');
-    return { ...hideQuota(e, summary), theme: { ...summary.theme, layout }, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, faqs, people: visibility.people ? people : [] };
+    return { ...hideQuota(e, summary), theme: { ...summary.theme, layout }, description: e.description, rules: e.rules, contactEmail: e.contact_email, contactPhone: e.contact_phone, faqs, people: visibility.people ? people : [], jamTheme: jamTheme ?? null, gameCount: Number(games.n), resultsPublished: !!e.results_finalized_at && !!e.results_at && e.results_at.getTime() <= Date.now() };
   }
 
   async listManaged(auth: Auth) {

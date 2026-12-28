@@ -24,7 +24,7 @@ export class AccessGuard implements CanActivate {
 
     if (writes && req.headers.origin && req.headers.origin !== this.origin) throw forbidden('İstek beklenmeyen bir siteden geldi.');
 
-    req.auth = await this.sessions.resolve(req);
+    req.auth ??= await this.sessions.resolve(req); // İstek sınırlayıcı aynı istekte zaten çözmüş olabilir.
     if (rule?.kind === 'public') return true;
     if (!req.auth) throw unauthorized();
 

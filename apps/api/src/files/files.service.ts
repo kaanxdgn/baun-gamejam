@@ -9,11 +9,12 @@ import sharp from 'sharp';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { API_ROOT, CONFIG, type Config } from '../config';
 import { DATABASE, type Database, type Queryable } from '../db/database';
-import { inspectMaterial, inspectPdf } from './inspect';
+import { inspectBuild, inspectMaterial, inspectPdf } from './inspect';
 
 const MB = 1024 * 1024;
 const USER_QUOTA = 100 * MB;
 const EVENT_IMAGE_QUOTA = 200 * MB;
+const EVENT_BUILD_QUOTA = 10_240 * MB;
 const EVENT_MATERIAL_QUOTA = 2048 * MB;
 export interface Upload { buffer: Buffer; originalname: string }
 interface Stored { buffer: Buffer; name: string; mime: string; ext: string }
@@ -21,12 +22,12 @@ interface Stored { buffer: Buffer; name: string; mime: string; ext: string }
 /** Dosyalar web kökünün dışında, rastgele adla durur. Kullanıcının verdiği ad yalnızca indirirken gösterilir. */
 @Injectable()
 export class FilesService {
-  private readonly root: string;
+  readonly root: string;
   private readonly log = new Logger('Files');
   constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CONFIG) config: Config) { this.root = config.UPLOAD_DIR ? resolve(config.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads'); }
 
   /** Kaydeder, fn'i çalıştırır; fn başarısız olursa diskteki dosyayı geri siler. */
-  private async store<T>(db: Queryable, f: Stored, meta: { ownerId: string; eventId: string; purpose: string; visibility: 'public' | 'event' | 'private' }, fn: (fileId: string) => Promise<T>): Promise<T> {
+  private async store<T>(db: Queryable, f: Stored, meta: { ownerId: string; eventId: string; purpose: string; visibility: 'public' | 'event' | 'team' | 'private' }, fn: (fileId: string) => Promise<T>): Promise<T> {
     const key = `${randomUUID()}.${f.ext}`;
     await mkdir(this.root, { recursive: true });
     await writeFile(this.path(key), f.buffer, { mode: 0o600, flag: 'wx' });
@@ -51,6 +52,13 @@ export class FilesService {
     const used = await db.selectFrom('files').select((eb) => eb.fn.sum<string>('size_bytes').as('n')).where('event_id', '=', meta.eventId).where('visibility', '=', 'event').where('deleted_at', 'is', null).executeTakeFirst();
     if (Number(used?.n ?? 0) + up.buffer.length > EVENT_MATERIAL_QUOTA) throw conflict('storage_quota', 'Etkinliğin materyal alanı doldu.');
     return this.store(db, { buffer: up.buffer, name: safeName(up.originalname, ext), mime, ext }, { ...meta, purpose: 'material', visibility: 'event' }, fn);
+  }
+
+  async storeBuild<T>(db: Queryable, up: Upload, html5: boolean, meta: { ownerId: string; eventId: string }, fn: (fileId: string) => Promise<T>) {
+    inspectBuild(up.buffer, html5);
+    const used = await db.selectFrom('files').select((eb) => eb.fn.sum<string>('size_bytes').as('n')).where('event_id', '=', meta.eventId).where('visibility', '=', 'team').where('deleted_at', 'is', null).executeTakeFirst();
+    if (Number(used?.n ?? 0) + up.buffer.length > EVENT_BUILD_QUOTA) throw conflict('storage_quota', 'Etkinliğin oyun dosyası alanı doldu. İndirme bağlantısı kullan.');
+    return this.store(db, { buffer: up.buffer, name: safeName(up.originalname, 'zip'), mime: 'application/zip', ext: 'zip' }, { ...meta, purpose: 'game_build', visibility: 'team' }, fn);
   }
 
   /** Görsel yeniden kodlanır: konum gibi üst veriler ve görsele gizlenmiş içerik kaybolur. SVG kabul edilmez. */
