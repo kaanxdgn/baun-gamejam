@@ -6,7 +6,7 @@ import { readFaculties } from '../applications/applicant.service';
 import { SessionService } from '../auth/session.service';
 import type { Auth } from '../common/access';
 import { audit } from '../common/audit';
-import { badRequest, conflict, notFound } from '../common/errors';
+import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { readSettings } from '../common/settings';
 import { DATABASE, type Database, type Trx } from '../db/database';
 import { enqueueEmail } from '../mail/outbox';
@@ -46,7 +46,7 @@ export class AdminService {
   async setStatus(auth: Auth, userId: string, input: z.infer<typeof userStatusSchema>, ip?: string) {
     if (userId === auth.userId) throw conflict('self', 'Kendi hesabının durumunu değiştiremezsin.');
     await this.db.transaction().execute(async (trx) => {
-      await lockAdmins(trx);
+      await lockAdmins(trx, auth);
       const u = await trx.selectFrom('users').select(['status', 'password_hash', 'email', 'erased_at']).where('id', '=', userId).forUpdate().executeTakeFirst();
       if (!u) throw notFound('Kullanıcı bulunamadı.');
       if (u.erased_at) throw conflict('erased', 'Bu hesap silinmiş, yeniden açılamaz.');
@@ -65,6 +65,7 @@ export class AdminService {
 
   async revokeSessions(auth: Auth, userId: string, ip?: string) {
     await this.db.transaction().execute(async (trx) => {
+      if (!(await trx.selectFrom('users').select('id').where('id', '=', userId).executeTakeFirst())) throw notFound('Kullanıcı bulunamadı.');
       await this.sessions.revokeAll(trx, userId);
       await audit(trx, { actorId: auth.userId, action: 'user.sessions_revoked', entityType: 'user', entityId: userId, ip });
     });
@@ -73,13 +74,14 @@ export class AdminService {
   async setAdmin(auth: Auth, userId: string, grant: boolean, ip?: string) {
     if (userId === auth.userId) throw conflict('self', 'Kendi yöneticilik yetkini değiştiremezsin.');
     await this.db.transaction().execute(async (trx) => {
-      await lockAdmins(trx);
+      await lockAdmins(trx, auth);
       const u = await trx.selectFrom('users').select('status').where('id', '=', userId).executeTakeFirst();
       if (!u) throw notFound('Kullanıcı bulunamadı.');
       if (grant) {
         if (u.status !== 'active') throw conflict('not_active', 'Yalnızca etkin hesap yönetici olabilir.');
-        await trx.insertInto('role_assignments').values({ user_id: userId, role: 'system_admin', granted_by: auth.userId }).onConflict((oc) => oc.columns(['user_id', 'role', 'event_id']).doNothing()).execute();
-      } else await trx.deleteFrom('role_assignments').where('user_id', '=', userId).where('role', '=', 'system_admin').execute();
+        const added = await trx.insertInto('role_assignments').values({ user_id: userId, role: 'system_admin', granted_by: auth.userId }).onConflict((oc) => oc.columns(['user_id', 'role', 'event_id']).doNothing()).returning('id').executeTakeFirst();
+        if (!added) throw conflict('no_change', 'Bu kişi zaten sistem yöneticisi.');
+      } else if (!(await trx.deleteFrom('role_assignments').where('user_id', '=', userId).where('role', '=', 'system_admin').returning('id').executeTakeFirst())) throw conflict('no_change', 'Bu kişi sistem yöneticisi değil.');
       await audit(trx, { actorId: auth.userId, action: grant ? 'role.granted' : 'role.revoked', entityType: 'user', entityId: userId, detail: { role: 'system_admin' }, ip });
     });
   }
@@ -132,7 +134,11 @@ export class AdminService {
 }
 
 /**
- * Yönetici sayısını etkileyen işlemler sıraya girer. Kimse kendini kapatamadığı için
- * işlemi yapan yönetici her zaman kalır; kilit, iki yöneticinin birbirini aynı anda kapatmasını önler.
+ * Yönetici sayısını etkileyen işlemler sıraya girer. Kimse kendini kapatamadığı için işlemi yapan yönetici her zaman kalır.
+ * Yetki, sıra gelince yeniden okunur: beklerken yetkisi alınan yönetici kendisini kapatanı kapatamaz, sistem yöneticisiz kalmaz.
  */
-async function lockAdmins(trx: Trx) { await sql`SELECT pg_advisory_xact_lock(727002)`.execute(trx); }
+async function lockAdmins(trx: Trx, auth: Auth) {
+  await sql`SELECT pg_advisory_xact_lock(727002)`.execute(trx);
+  const still = await trx.selectFrom('role_assignments as r').innerJoin('users as u', 'u.id', 'r.user_id').select('r.id').where('r.user_id', '=', auth.userId).where('r.role', '=', 'system_admin').where('u.status', '=', 'active').executeTakeFirst();
+  if (!still) throw forbidden();
+}
