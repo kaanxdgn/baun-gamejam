@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blankToNull, httpUrl, uuid } from './common';
+import { blankToNull, httpUrl, required, trAmount, uuid } from './common';
 
 export const STAFF_ROLES = { instructor: 'Eğitmen', assistant_instructor: 'Yardımcı eğitmen' } as const;
 export type StaffRole = keyof typeof STAFF_ROLES;
@@ -34,8 +34,8 @@ export interface TrainingDetail extends TrainingRow {
 }
 
 // Ücret ve hakediş
-const money = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.replace(',', '.')) : v), z.coerce.number('Tutar yaz').min(0, 'Tutar negatif olamaz').max(100000, 'Tutar çok yüksek')).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'En fazla iki ondalık basamak yaz');
-const minutes = z.coerce.number('Dakika yaz').int('Tam sayı yaz').min(0).max(1440, 'En fazla 1440 dakika');
+const money = required(z.preprocess(trAmount, z.coerce.number('Tutar yaz').min(0, 'Tutar negatif olamaz').max(100000, 'Tutar çok yüksek')).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'En fazla iki ondalık basamak yaz'));
+const minutes = required(z.coerce.number('Dakika yaz').int('Tam sayı yaz').min(0, 'Süre negatif olamaz').max(1440, 'En fazla 1440 dakika'));
 const reason = z.string().trim().min(5, 'En az 5 karakterlik bir gerekçe yaz').max(500);
 export const rateSchema = z.object({ userId: uuid, role: staffRole, trainingId: blankToNull(uuid), hourlyRate: money });
 export const minutesSchema = z.object({ minutes });

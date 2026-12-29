@@ -35,7 +35,7 @@ export function RosterPage() {
   );
 }
 
-/** Kod süresi dolmadan üçte bir önce yenilenir; ekrandaki kod her zaman geçerlidir. */
+/** Kod süresi dolmadan üçte bir önce yenilenir. Kalan süreyi sunucu söyler, bilgisayarın saati yanlış olsa da ekrandaki kod geçerlidir. */
 function Qr({ base, onClose }: { base: string; onClose: () => void }) {
   const [image, setImage] = useState('');
   const [error, setError] = useState('');
@@ -43,12 +43,12 @@ function Qr({ base, onClose }: { base: string; onClose: () => void }) {
     let stop = false, timer: ReturnType<typeof setTimeout>;
     async function next() {
       try {
-        const { token, expiresAt } = await api<{ token: string; expiresAt: string }>('POST', `${base}/qr`);
+        const { token, validMs } = await api<{ token: string; validMs: number }>('POST', `${base}/qr`);
         const url = await toDataURL(`${location.origin}/yoklama#${token}`, { width: 640, margin: 2, errorCorrectionLevel: 'M' });
         if (stop) return;
         setImage(url); setError('');
-        timer = setTimeout(next, Math.max(5000, (Date.parse(expiresAt) - Date.now()) * 0.66));
-      } catch (e) { if (!stop) { setError(errorText(e)); setImage(''); } }
+        timer = setTimeout(next, Math.max(5000, validMs * 0.66));
+      } catch (e) { if (!stop) { setError(errorText(e)); setImage(''); timer = setTimeout(next, 5000); } } // Kısa bir bağlantı kopması yenilemeyi durdurmaz.
     }
     void next();
     return () => { stop = true; clearTimeout(timer); };

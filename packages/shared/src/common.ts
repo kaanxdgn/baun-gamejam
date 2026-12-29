@@ -21,6 +21,15 @@ export const ASSIGNABLE_ROLES = ['organizer', 'instructor', 'assistant_instructo
 export const blankToNull = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), schema.nullable());
 
+/** Zorunlu sayı alanı: boş kutu sıfır sayılmaz, "yazılmadı" hatası verir. */
+export const required = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v), schema);
+/** Türkçe yazılan tutar: nokta binlik, virgül ondalık ayracıdır (1.250,50). 1250.50 yazımı da kabul edilir. */
+export const trAmount = (v: unknown) => {
+  if (typeof v !== 'string') return v;
+  const s = v.trim();
+  return (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replaceAll('.', '') : s).replace(',', '.');
+};
+
 /** javascript: gibi şemaları reddeder. */
 export const httpUrl = z.url({ protocol: /^https?$/, error: 'Adres http:// veya https:// ile başlamalı' }).max(500);
 export const email = z.string().trim().toLowerCase().max(200).pipe(z.email('Geçerli bir e-posta adresi yaz'));

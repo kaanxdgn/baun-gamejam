@@ -9,6 +9,8 @@ export function CheckIn() {
   const [done, setDone] = useState<CheckInResult | null>(null);
   const [error, setError] = useState(token ? '' : 'Yoklama için eğitmenin ekranındaki QR kodu okut.');
   const sent = useRef(false);
+  // Sayfa açıkken yeni kod okutulursa tarayıcı yalnızca # sonrasını değiştirir; yeni kodun gönderilmesi için sayfa yenilenir.
+  useEffect(() => { const again = () => location.reload(); addEventListener('hashchange', again); return () => removeEventListener('hashchange', again); }, []);
   useEffect(() => {
     if (!token || sent.current) return;
     sent.current = true; // Geliştirme kipinde etki iki kez çalışır; ikinci istek "zaten alındı" hatası verirdi.

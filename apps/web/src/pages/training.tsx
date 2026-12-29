@@ -60,7 +60,7 @@ function MaterialForm({ base, onClose }: { base: string; onClose: () => void }) 
   const f = useForm({ kind: 'note', title: '', body: '', url: '' }, materialSchema, async (d) => { const form = new FormData(); form.append('data', JSON.stringify(d)); if (file && FILE_HINT[f.values.kind as MaterialKind]) form.append('file', file); await api('POST', `${base}/materials`, form); toast('Materyal eklendi'); onClose(); });
   const kind = f.values.kind as MaterialKind;
   const hint = FILE_HINT[kind];
-  return <form className="panel" onSubmit={f.submit} noValidate><div className="grid"><Select label="Tür" {...f.field('kind')}>{Object.entries(MATERIAL_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select><Field label="Başlık" {...f.field('title')} /></div>
+  return <form className="panel" onSubmit={f.submit} noValidate><div className="grid"><Select label="Tür" {...f.field('kind')} onChange={(e) => { f.field('kind').onChange(e); setFile(null); }}>{Object.entries(MATERIAL_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select><Field label="Başlık" {...f.field('title')} /></div>
     {hint && <Field key={kind} label="Dosya" type="file" accept={hint[0]} hint={hint[1]} error={f.errors.file} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}{kind !== 'note' && <Field label={hint ? 'Bağlantı (dosya yerine)' : 'Bağlantı'} type="url" placeholder="https://" {...f.field('url')} />}<TextArea label={kind === 'note' ? 'Not' : 'Açıklama (isteğe bağlı)'} {...f.field('body')} />
     <FormError>{f.failure}</FormError><div className="row"><button className="btn btn-main" disabled={f.busy}>{f.busy ? 'Yükleniyor' : 'Materyali ekle'}</button><button type="button" className="btn" onClick={onClose}>Vazgeç</button></div></form>;
 }
