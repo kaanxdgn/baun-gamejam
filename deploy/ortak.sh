@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Diğer betiklerin ortak parçaları. Tek başına çalıştırılmaz.
 set -euo pipefail
 KOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
