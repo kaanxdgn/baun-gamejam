@@ -21,7 +21,7 @@ Süreler Yönetim > Ayarlar ekranından değişir. Saatlik arka plan işi süres
 - **Hesabını silme:** Aynı bölümden, şifre ile. Ad, iletişim, başvuru bilgileri, transkript, paylaşımlar ve yorumlar silinir. Hesap satırı "Silinmiş kullanıcı" olarak kalır; böylece takım ve oyun kayıtları bozulmaz.
 - **Yönetici eliyle silme:** Kapatılmış hesapta "Kişisel verileri sil".
 
-Organizatör, sistem yöneticisi ve hakedişi olan kişi hesabını kendi silemez; ekran nedenini söyler.
+Arşivlenmemiş bir etkinliğin organizatörü, sistem yöneticisi ve hakedişi olan kişi hesabını kendi silemez; ekran nedenini söyler.
 
 Düzenlenmiş belgelerde ad kalır, çünkü belgenin doğrulanması buna bağlıdır. Yedeklerdeki kopyalar, yedeğin süresi dolunca silinir ([yedekleme](yedekleme.md)).
 

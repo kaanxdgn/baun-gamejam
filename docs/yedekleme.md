@@ -21,7 +21,7 @@ npm run backup
 npm run backup -- /baska/klasor
 ```
 
-Varsayılan yer `apps/api/var/yedekler` klasörüdür ve depoya girmez. Canlı veritabanını yedeklemek için `DATABASE_URL` değerini yalnızca o komut için ver:
+Göreli yol proje klasörüne göre okunur. Varsayılan yer `apps/api/var/yedekler` klasörüdür ve depoya girmez. Yedek site çalışırken alınabilir; döküm ve satır sayıları aynı anı gösterir. Canlı veritabanını yedeklemek için `DATABASE_URL` değerini yalnızca o komut için ver:
 
 ```
 DATABASE_URL="<canlı bağlantı>" npm run backup
@@ -29,7 +29,14 @@ DATABASE_URL="<canlı bağlantı>" npm run backup
 
 ## Geri yükleme
 
-Hedef boş olmalıdır; araç dolu veritabanının üzerine yazmaz.
+Hedef boş olmalıdır; araç dolu veritabanının üzerine yazmaz. Bu bilgisayardaki Docker'da boş bir veritabanı açıp yüklemek için:
+
+```
+docker compose exec db createdb -U gamejam gamejam_geri
+RESTORE_DATABASE_URL=postgres://gamejam:gamejam@localhost:5433/gamejam_geri npm run restore -- apps/api/var/yedekler/YEDEK_ADI
+```
+
+Genel biçimi:
 
 ```
 RESTORE_DATABASE_URL="<yeni ve boş veritabanı>" npm run restore -- <yedek klasörü>

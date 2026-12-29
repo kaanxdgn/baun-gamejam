@@ -54,6 +54,8 @@ bash /opt/gamejam/deploy/kur.sh
 
 Betik alan adını, demo hesaplarının şifresini ve istersen SMTP bilgilerini sorar. Kalan her şeyi kendisi yapar: Docker, güvenlik duvarı, otomatik güvenlik güncellemeleri, gizli anahtarlar, HTTPS sertifikası, gece yedeği. Yarıda kalırsa yeniden çalıştırılabilir; var olan ayarlar ve veriler korunur.
 
+Örnek etkinliklerin tarihleri kurulum gününe göre yazılır: Mini Jam'in sonuçları 24 gün sonra açıklanır, Güz Oyun Kampı'nın eğitimi 26, Kış Game Jam'in başvurusu 40 gün daha sürer. Teslimden çok önce kurduysan bu tarihleri etkinliğin yönetim ekranından ileri al.
+
 Demo şifresi bilgisayarındakinden farklı olmalıdır. Sonradan değiştirmek var olan hesapların şifresini değiştirmez.
 
 E-postayı sonradan ayarlamak için: `bash /opt/gamejam/deploy/kur.sh eposta`. Bilgileri sorar ve bir deneme e-postası gönderir. Kişisel Gmail günde yaklaşık 500 alıcıyla sınırlıdır; büyük duyurular için Brevo gibi bir servis kullan.
@@ -83,7 +85,7 @@ Kodu GitHub'a gönderdikten sonra kendi bilgisayarından:
 ssh root@SUNUCU_IP bash /opt/gamejam/deploy/guncelle.sh
 ```
 
-Betik önce yedek alır, yeni sürümü derler ve yayına koyar. Derleme bozuksa site hiç değişmez; yeni sürüm açılmazsa önceki sürüm geri gelir. Migrasyonlar geri alınmaz, veri bozulduysa yedekten dönülür.
+Betik önce yedek alır, yeni sürümü derler ve yayına koyar. Site çökmüşse yedek alınamaz ve betik durur; o durumda komutun başına `YEDEKSIZ=1` ekle (`ssh root@SUNUCU_IP YEDEKSIZ=1 bash /opt/gamejam/deploy/guncelle.sh`). Derleme bozuksa site hiç değişmez; yeni sürüm açılmazsa önceki sürüm geri gelir. Migrasyonlar geri alınmaz, veri bozulduysa yedekten dönülür.
 
 ## Yedek
 

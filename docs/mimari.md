@@ -77,7 +77,7 @@
 - PDF denetimi kural tabanlıdır (betik, ek dosya, çalıştırma komutu, şifre). Tam bir virüs tarayıcı değildir.
 - `STORAGE=disk` iken canlı ortamda kalıcı disk gerekir. `STORAGE=database` ise veritabanını büyütür; ücretsiz planın alanı büyük oyunlarla çabuk dolar.
 - Ücretsiz barındırmada site boşta kalınca uyur; uykudayken arka plan işleri de durur. Hatırlatma ve planlı duyurular site uyanınca gönderilir.
-- Yedekleme komutu elle çalıştırılır, zamanlanmış değildir. Yedek dosyası şifrelenmez.
+- Yedek yalnızca VPS kurulumunda her gece kendiliğinden alınır; Render'da ve bilgisayarda komutla alınır. Yedek dosyası şifrelenmez.
 - İki adımlı doğrulama yoktur.
 - Öğrenci e-posta uzantısı varsayılan olarak `ogr.balikesir.edu.tr` yazılmıştır; doğruluğu üniversiteden teyit edilmeli, gerekirse panelden değiştirilmelidir.
 - Genel istek sınırı sunucu belleğindedir; birden fazla sunucuda her biri ayrı sayar. Giriş sınırı veritabanındadır, bu sorunu yaşamaz.
