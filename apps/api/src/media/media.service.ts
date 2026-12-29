@@ -86,13 +86,19 @@ export class MediaService {
       member ? this.db.selectFrom('media_comments as c').innerJoin('users as u', 'u.id', 'c.author_id').select(['c.id', 'c.body', 'c.author_id', 'c.created_at', 'u.full_name']).where('c.post_id', '=', postId).where('c.status', '=', 'visible').orderBy('c.created_at').limit(300).execute() : [],
     ]);
     const [base] = await this.toPosts([row]);
-    return { ...base, eventId: post.event_id, albumId: post.album_id, people, commentList: comments.map((c) => ({ id: c.id, author: c.full_name, body: c.body, canDelete: manages || c.author_id === auth?.userId, createdAt: c.created_at.toISOString() })), canEdit: member && (post.author_id === auth?.userId || manages), canModerate: manages, isMember: member, taggedMe: people.some((p) => p.id === auth?.userId) };
+    return { ...base, eventId: post.event_id, albumId: post.album_id, people, commentList: comments.map((c) => ({ id: c.id, author: c.full_name, body: c.body, canDelete: manages || c.author_id === auth?.userId, createdAt: c.created_at.toISOString() })), canEdit: member && (post.author_id === auth?.userId || manages), canModerate: manages, isMember: member, taggedMe: people.some((p) => p.id === auth?.userId), locked: post.eventStatus === 'archived' };
   }
 
   /** Üyelik uç noktanın rol kuralıyla sağlanır; paylaşımın bu etkinliğe ait olduğu burada denetlenir. */
   private async inEvent(db: Queryable, auth: Auth, eventId: string, postId: string) {
     const r = await this.visible(db, auth, postId);
     if (r.post.event_id !== eventId) throw notFound('Paylaşım bulunamadı.');
+    return r;
+  }
+  /** Beğeni, yorum ve düzenleme arşivde kapalıdır. Silme, etiket kaldırma ve bildirme kişinin hakkı olduğu için açık kalır. */
+  private async inActiveEvent(db: Queryable, auth: Auth, eventId: string, postId: string) {
+    const r = await this.inEvent(db, auth, eventId, postId);
+    if (r.post.eventStatus === 'archived') throw conflict('archived', 'Arşivlenmiş etkinlik değiştirilemez.');
     return r;
   }
   private async check(trx: Trx, auth: Auth, e: Selectable<Events>, m: Input, wasPublic = false) {
@@ -129,7 +135,7 @@ export class MediaService {
   }
   async update(auth: Auth, eventId: string, postId: string, m: Input) {
     await this.db.transaction().execute(async (trx) => {
-      const { post, manages } = await this.inEvent(trx, auth, eventId, postId);
+      const { post, manages } = await this.inActiveEvent(trx, auth, eventId, postId);
       if (post.author_id !== auth.userId && !manages) throw forbidden('Yalnızca kendi paylaşımını düzenleyebilirsin.');
       const e = await trx.selectFrom('events').selectAll().where('id', '=', eventId).executeTakeFirstOrThrow();
       await this.check(trx, auth, e, m, post.is_public);
@@ -153,12 +159,12 @@ export class MediaService {
     for (const f of ids) await this.files.purge(f);
   }
   async like(auth: Auth, eventId: string, postId: string, on: boolean) {
-    await this.inEvent(this.db, auth, eventId, postId);
+    await this.inActiveEvent(this.db, auth, eventId, postId);
     if (on) await this.db.insertInto('media_likes').values({ post_id: postId, user_id: auth.userId }).onConflict((oc) => oc.columns(['post_id', 'user_id']).doNothing()).execute();
     else await this.db.deleteFrom('media_likes').where('post_id', '=', postId).where('user_id', '=', auth.userId).execute();
   }
   async comment(auth: Auth, eventId: string, postId: string, body: string) {
-    await this.inEvent(this.db, auth, eventId, postId);
+    await this.inActiveEvent(this.db, auth, eventId, postId);
     await this.db.insertInto('media_comments').values({ post_id: postId, author_id: auth.userId, body }).execute();
   }
   async removeComment(auth: Auth, eventId: string, commentId: string, ip: string) {
@@ -181,8 +187,10 @@ export class MediaService {
     await this.db.transaction().execute(async (trx) => {
       const r = await trx.insertInto('media_reports').values({ post_id: postId, reporter_id: auth.userId, reason }).onConflict((oc) => oc.columns(['post_id', 'reporter_id']).doNothing()).returning('id').executeTakeFirst();
       if (!r) throw conflict('duplicate', 'Bu paylaşımı daha önce bildirdin. Organizatörler inceleyecek.');
+      // Kapatılan her bildirimden sonra anahtar değişir; böylece yeni bildirim organizatöre yeniden haber verilir.
+      const { n: closed } = await trx.selectFrom('media_reports').select((eb) => eb.fn.countAll<string>().as('n')).where('post_id', '=', postId).where('resolved_at', 'is not', null).executeTakeFirstOrThrow();
       const organizers = await trx.selectFrom('role_assignments').select('user_id').where('event_id', '=', post.event_id).where('role', '=', 'organizer').execute();
-      await notify(trx, { userIds: organizers.map((o) => o.user_id), eventId: post.event_id, kind: 'media_report', title: 'Bir paylaşım bildirildi', body: reason, link: `/panel/etkinlik/${post.event_id}?bolum=medya`, dedupeKey: `report:${postId}` });
+      await notify(trx, { userIds: organizers.map((o) => o.user_id), eventId: post.event_id, kind: 'media_report', title: 'Bir paylaşım bildirildi', body: reason, link: `/panel/etkinlik/${post.event_id}?bolum=medya`, dedupeKey: `report:${postId}:${closed}` });
     });
   }
 
