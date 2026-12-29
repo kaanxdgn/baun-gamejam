@@ -1,8 +1,8 @@
 import type { Response } from 'express';
 
-/** Excel, = + - @ ile başlayan hücreyi formül sayar; başına tırnak konur. Noktalı virgül Türkçe Excel'in ayracıdır. */
+/** Excel, = + - @ ile başlayan hücreyi formül sayar; başına tırnak konur. Eksi sayı (-12,5) formül değildir, sayı kalır. Noktalı virgül Türkçe Excel'in ayracıdır. */
 export function toCsv(rows: string[][]) {
-  const cell = (v: string) => { const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; return /[";\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
+  const cell = (v: string) => { const s = /^[=+\-@\t\r]/.test(v) && !/^-\d+(,\d+)?$/.test(v) ? `'${v}` : v; return /[";\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
   return '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
