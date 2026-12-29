@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## 1.2.0 (29 Aralık 2026)
+
+- VPS'te yayın: tek komutla kurulum (Docker, PostgreSQL, otomatik HTTPS, güvenlik duvarı), yedek alıp gerekirse eski sürüme dönen güncelleme, her gece yedek, yedekten dönme
+- Sunucu kurulumu GitHub'daki otomatik testlere eklendi
+
 ## 1.1.0 (29 Aralık 2026)
 
 - Yeni görünüm: kaydırdıkça kartuşu takılan, parçalarına ayrılan ve kameranın ekranının içine girdiği 3B el konsolu, klavye ve dokunmayla oynanabilen blok oyunu, etkinlik kartuşları, yeni açık ve koyu renkler, piksel yazı tipi

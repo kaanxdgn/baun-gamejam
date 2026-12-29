@@ -4,6 +4,30 @@ on:
   pull_request:
 permissions: { contents: read }
 jobs:
+  # VPS'teki kurulumun aynısı: imaj derlenir, site HTTPS ile açılır, yedek alınıp geri yüklenir.
+  sunucu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Geçici ayarlar
+        run: |
+          umask 077
+          printf "ALAN_ADI='localhost'\nVERITABANI='gamejam'\nDB_SIFRE='%s'\nAPP_SECRET='%s'\nSEED_DEMO='1'\nSEED_PASSWORD='%s'\nSMTP_URL='kapali'\nMAIL_FROM='BAUN Game Jam <noreply@example.com>'\n" "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" "$(openssl rand -hex 8)" > deploy/.env
+          sudo install -d -m 700 -o 1000 -g 1000 yedekler
+      - name: Derle ve başlat
+        run: sudo bash -c '. deploy/ortak.sh; dc build; dc up -d; bekle || { dc logs --tail 60; exit 1; }'
+      - name: HTTPS, yönlendirme ve başlıklar
+        run: |
+          curl -fsSk --retry 10 --retry-all-errors https://localhost/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308
+          curl -fsSkI https://localhost/ | grep -qi strict-transport-security
+      - name: Yedek al ve geri yükle
+        run: |
+          sudo bash deploy/yedekle.sh
+          sudo bash -c 'bash deploy/geri-yukle.sh "$(ls -d yedekler/yedek-* | head -1)"'
+          curl -fsSk --retry 10 --retry-all-errors https://localhost/api/public/events | grep -q slug
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

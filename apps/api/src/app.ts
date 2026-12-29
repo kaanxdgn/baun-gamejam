@@ -168,7 +168,7 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
   if (existsSync(web)) {
     app.use(express.static(web, { index: false, setHeaders: (res, path) => { if (path.startsWith(join(web, 'assets'))) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
     app.use((req: AppRequest, res: Response, next: NextFunction) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api') || /\.\w+$/.test(req.path)) return next();
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api') || /\.\w+$/.test(req.path)) return next();
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(join(web, 'index.html'));
     });

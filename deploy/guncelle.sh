@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# GitHub'daki main dalını yayına alır. Önce yedek alır; yeni sürüm açılmazsa eskisine döner.
+. "$(dirname "$0")/ortak.sh"
+kurulu
+cd "$KOK" || exit 1
+[ -z "$(git status --porcelain --untracked-files=no)" ] || dur "Sunucudaki kod elle değiştirilmiş. Değişikliği bilgisayarında yapıp GitHub'a gönder. Bakmak için: git status"
+adim "Yedek alınıyor"
+bash deploy/yedekle.sh
+eski="$(git rev-parse HEAD)"
+adim "Yeni sürüm indiriliyor"
+git pull --ff-only
+docker tag gamejam-app:guncel gamejam-app:onceki
+adim "Derleniyor"
+if ! dc build app; then git reset -q --hard "$eski"; dur "Derleme başarısız. Site eski sürümle çalışmaya devam ediyor."; fi
+adim "Yayına alınıyor"
+dc --progress quiet up -d
+if bekle; then
+  dc exec -T web caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
+  docker image prune -f >/dev/null
+  tamam "Güncellendi: $(git log -1 --format='%h %s')"
+else
+  dc logs --tail 40 app
+  uyari "Yeni sürüm açılmadı, önceki sürüme dönülüyor."
+  git reset -q --hard "$eski"; docker tag gamejam-app:onceki gamejam-app:guncel; dc --progress quiet up -d
+  if bekle; then dur "Önceki sürüm yeniden yayında. Yukarıdaki hatayı düzeltip yeniden dene."; else dur "Önceki sürüm de açılmadı. Yedekten dönmek için: bash deploy/geri-yukle.sh"; fi
+fi

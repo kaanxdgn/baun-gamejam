@@ -1,0 +1,15 @@
+# İmaja yalnızca derleme için gerekenler girer; ayarlar, yedekler ve geçmiş girmez.
+.git
+.github
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+apps/api/var
+deploy
+docs
+e2e
+reports
+test-results
+yedekler
+*.bundle

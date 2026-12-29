@@ -1,0 +1,11 @@
+{$ALAN_ADI} {
+	# Sınırlar uygulamadakinin biraz üstündedir; asıl denetimi uygulama yapar.
+	request_body {
+		max_size 60MB
+	}
+	# Güncelleme sırasında uygulama yeniden açılırken istekler hata yerine kısa süre bekler.
+	reverse_proxy app:3000 {
+		lb_try_duration 20s
+		lb_try_interval 500ms
+	}
+}

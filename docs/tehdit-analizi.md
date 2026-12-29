@@ -18,7 +18,7 @@ Yöntem: korunacak varlıklar ve güven sınırları çıkarıldı, her sınır 
 
 ```mermaid
 flowchart LR
-  Z[Tarayıcı] -- HTTPS --> V[Barındırma vekili]
+  Z[Tarayıcı] -- HTTPS --> V[Vekil: Caddy]
   V --> A[API sunucusu]
   A -- TLS --> D[(PostgreSQL)]
   A -- TLS --> S[E-posta sunucusu]

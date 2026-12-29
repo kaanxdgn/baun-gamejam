@@ -48,8 +48,10 @@ Yedekten dönünce, yedekten sonra silinen hesaplar geri gelir. Silme isteklerin
 | Migrasyondan, teslim bitişinden ve arşivlemeden hemen önce | Ek yedek |
 | Üç ayda bir | Boş veritabanına geri yükleme provası |
 
-Son 7 günlük ve son 4 haftalık yedek saklanır, eskileri silinir. Yedek kişisel veri içerir: şifreli diskte tutulur, depoya veya herkese açık bir yere konmaz. Otomatik zamanlama kurulmamıştır, komut elle çalıştırılır.
+Son 7 günlük ve son 4 haftalık yedek saklanır, eskileri silinir. Yedek kişisel veri içerir: şifreli diskte tutulur, depoya veya herkese açık bir yere konmaz. VPS'te yedek her gece kendiliğinden alınır ve eskiler silinir ([ayrıntı](canliya-alma.md#yedek)). Etkinlik sırasında yedeği her gün bilgisayara da kopyala; sunucu kaybolursa oradaki yedekler de kaybolur.
 
 ## Prova sonucu
+
+29 Aralık 2026'da VPS betikleri Docker üzerinde denendi: yedek alındı, veri bilerek bozuldu, `geri-yukle.sh` ile dönüldü; bozuk yedek reddedildi ve site eski veritabanıyla açıldı. Aynı deneme GitHub'daki otomatik testlerde her gönderimde yinelenir.
 
 28 Aralık 2026'da örnek veri yüklü üretim kopyasıyla denendi: 72 tablo ve 2.445 satır yedeklendi, boş veritabanına yüklendi, sayılar eşleşti. Yedek 0,5 saniye, geri yükleme 0,7 saniye sürdü; canlı veritabanında ağ yüzünden daha uzun sürer. İkinci yükleme denemesi "hedef boş değil" diyerek durdu. `backup.test.ts` aynı işi diskteki dosyalar ve bozuk yedekle her test çalışmasında yineler.

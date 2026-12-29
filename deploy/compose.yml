@@ -1,0 +1,60 @@
+# VPS'te çalışan üç parça. Ayarlar deploy/.env dosyasındadır; kur.sh üretir, depoya girmez.
+name: gamejam
+
+x-ortak: &ortak
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+services:
+  # HTTPS sertifikasını kendisi alır ve yeniler. Dışarıya açık tek parça budur.
+  web:
+    <<: *ortak
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ALAN_ADI: ${ALAN_ADI:?}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "sertifika:/data", "caddy:/config"]
+    networks: [dis]
+    depends_on: [app]
+
+  app:
+    <<: *ortak
+    build: ..
+    image: gamejam-app:guncel
+    init: true
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    environment:
+      APP_URL: https://${ALAN_ADI:?}
+      APP_SECRET: ${APP_SECRET:?}
+      DATABASE_URL: postgres://gamejam:${DB_SIFRE:?}@db:5432/${VERITABANI:-gamejam}
+      SMTP_URL: ${SMTP_URL:-kapali}
+      MAIL_FROM: ${MAIL_FROM:-BAUN Game Jam <noreply@example.com>}
+      SEED_DEMO: ${SEED_DEMO:-0}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+      TRUST_PROXY: "1"
+    volumes: ["dosyalar:/veri", "../yedekler:/yedekler"]
+    networks: [ic, dis]
+    depends_on: { db: { condition: service_healthy } }
+
+  # Yalnızca uygulamanın ulaştığı iç ağdadır; internete kapısı yoktur.
+  db:
+    <<: *ortak
+    image: postgres:16-alpine
+    shm_size: 128mb
+    environment: { POSTGRES_USER: gamejam, POSTGRES_PASSWORD: "${DB_SIFRE:?}", POSTGRES_DB: gamejam }
+    volumes: ["veritabani:/var/lib/postgresql/data"]
+    networks: [ic]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U gamejam -d gamejam"], interval: 5s, timeout: 5s, retries: 20 }
+
+networks:
+  ic: { internal: true }
+  dis:
+
+volumes:
+  veritabani:
+  dosyalar:
+  sertifika:
+  caddy:

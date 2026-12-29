@@ -43,7 +43,7 @@ Konular ASVS başlıklarına göre gruplandı. Bu bir ASVS sertifikası veya eks
 | Kriptografi | var | Standart kütüphane; sabit zamanlı karşılaştırma |
 | Hata ve kayıt | var | Genel mesaj, istek numarası, değiştirilemeyen denetim kaydı |
 | Veri koruma | var | Saklama süresi, dışa aktarma, silme, `no-store` |
-| İletişim | canlıda doğrulanacak | HSTS ve `Secure` çerez üretim ayarında denendi; HTTPS sertifikasını barındırma sağlar |
+| İletişim | canlıda doğrulanacak | HSTS ve `Secure` çerez üretim ayarında denendi; HTTPS sertifikasını VPS'te Caddy alır ve yeniler |
 | Dosya | kısmen | İçerik denetimi, kota, yalıtım. Virüs taraması yok |
 | API | var | Hız sınırı, tek hata biçimi, CORS kapalı |
 | Yapılandırma | var | Gizli değerler ortam değişkeninde; eksik ayarla sunucu açılmaz |
