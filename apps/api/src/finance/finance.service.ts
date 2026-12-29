@@ -52,7 +52,7 @@ export class FinanceService {
   }
   async removeSponsor(auth: Auth, eventId: string, id: string, ip: string) {
     await this.write(auth, eventId, 'sponsor.removed', ip, async (trx) => {
-      if (await trx.selectFrom('budget_entries').select('id').where('sponsor_id', '=', id).limit(1).executeTakeFirst()) throw conflict('in_use', 'Bu sponsora bağlı gelir kaydı var. Önce o kaydı sil.');
+      if (await trx.selectFrom('budget_entries').select('id').where('sponsor_id', '=', id).where('event_id', '=', eventId).limit(1).executeTakeFirst()) throw conflict('in_use', 'Bu sponsora bağlı gelir kaydı var. Önce o kaydı sil.');
       const r = await trx.deleteFrom('sponsors').where('id', '=', id).where('event_id', '=', eventId).returning(['name', 'logo_file_id']).executeTakeFirst();
       if (!r) throw notFound('Sponsor bulunamadı.');
       if (r.logo_file_id) await this.files.markDeleted(trx, r.logo_file_id);
@@ -213,7 +213,7 @@ export class FinanceService {
     const name = { workspaces: 'workspace', equipment: 'equipment', catering_plans: 'catering', organizer_tasks: 'organizer_task' }[kind];
     try {
       await this.write(auth, eventId, `${name}.removed`, ip, async (trx) => {
-        if (kind === 'equipment' && (await trx.selectFrom('equipment_allocations').select('id').where('equipment_id', '=', id).where('returned_at', 'is', null).executeTakeFirst())) throw conflict('allocated', 'Bu ekipman kullanımda. Önce geri alındığını işaretle.');
+        if (kind === 'equipment' && (await trx.selectFrom('equipment_allocations as a').innerJoin('equipment as q', 'q.id', 'a.equipment_id').select('a.id').where('q.id', '=', id).where('q.event_id', '=', eventId).where('a.returned_at', 'is', null).executeTakeFirst())) throw conflict('allocated', 'Bu ekipman kullanımda. Önce geri alındığını işaretle.');
         const r = await trx.deleteFrom(kind).where('id', '=', id).where('event_id', '=', eventId).returning('id').executeTakeFirst();
         if (!r) throw notFound('Kayıt bulunamadı.');
         return { id };

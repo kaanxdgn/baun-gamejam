@@ -9,7 +9,7 @@ import { DATABASE, type Database, type Queryable } from '../db/database';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ABSOLUTE_MS = 14 * DAY;
-const IDLE_MS = 3 * DAY;
+export const IDLE_MS = 3 * DAY;
 
 /** Oturum sunucuda durur; çerezde yalnızca rastgele anahtar, veritabanında onun özeti bulunur. */
 @Injectable()

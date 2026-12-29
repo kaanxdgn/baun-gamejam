@@ -8,8 +8,8 @@ import { AppError, badRequest, notFound } from '../common/errors';
 import { isStudentEmail, readSettings } from '../common/settings';
 import { DATABASE, type Database } from '../db/database';
 import { enqueueEmail } from '../mail/outbox';
-import { clearLoginAttempts, consumeLoginAttempt } from './login-throttle';
-import { SessionService } from './session.service';
+import { clearLoginAttempts, consumeLoginAttempt, unlockLogin } from './login-throttle';
+import { IDLE_MS, SessionService } from './session.service';
 
 @Injectable()
 export class AuthService {
@@ -63,6 +63,7 @@ export class AuthService {
       await trx.updateTable('users').set({ password_hash: passwordHash, status: 'active', must_change_password: false, email_verified_at: new Date() }).where('id', '=', token.user_id).execute();
       await trx.updateTable('account_tokens').set({ used_at: new Date() }).where('user_id', '=', token.user_id).where('used_at', 'is', null).execute();
       await this.sessions.revokeAll(trx, token.user_id);
+      await unlockLogin(trx, user.email, req.ip ?? 'unknown');
       await audit(trx, { actorId: token.user_id, action: token.purpose === 'activation' ? 'user.activated' : 'user.password_reset', entityType: 'user', entityId: token.user_id, ip: req.ip });
       return this.sessions.create(trx, token.user_id, req);
     });
@@ -122,7 +123,7 @@ export class AuthService {
 
   async listSessions(auth: Auth): Promise<SessionInfo[]> {
     const rows = await this.db.selectFrom('sessions').select(['id', 'ip', 'user_agent', 'created_at', 'last_seen_at'])
-      .where('user_id', '=', auth.userId).where('revoked_at', 'is', null).where('expires_at', '>', new Date()).orderBy('last_seen_at', 'desc').limit(50).execute();
+      .where('user_id', '=', auth.userId).where('revoked_at', 'is', null).where('expires_at', '>', new Date()).where('last_seen_at', '>', new Date(Date.now() - IDLE_MS)).orderBy('last_seen_at', 'desc').limit(50).execute();
     return rows.map((r) => ({ id: r.id, ip: r.ip, userAgent: r.user_agent, createdAt: r.created_at.toISOString(), lastSeenAt: r.last_seen_at.toISOString(), current: r.id === auth.sessionId }));
   }
 

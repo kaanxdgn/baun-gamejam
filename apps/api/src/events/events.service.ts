@@ -229,7 +229,7 @@ export class EventsService {
       if (r.role === 'participant' || r.role === 'applicant') throw new AppError(409, 'managed_role', 'Bu rol başvuru sürecinden yönetilir.');
       if (r.role === 'organizer') {
         if (!isAdmin(auth)) throw forbidden('Organizatörü yalnızca sistem yöneticisi çıkarabilir.');
-        if (e.status === 'published' && (await countOrganizers(trx, eventId)) <= 1) throw conflict('last_organizer', 'Yayındaki etkinliğin en az bir organizatörü olmalı.');
+        if (e.status === 'published' && (await otherOrganizers(trx, eventId, r.user_id)) < 1) throw conflict('last_organizer', 'Yayındaki etkinliğin en az bir organizatörü olmalı.');
       }
       await trx.deleteFrom('role_assignments').where('id', '=', roleId).execute();
       await audit(trx, { actorId: auth.userId, action: 'role.revoked', eventId, entityType: 'user', entityId: r.user_id, detail: { role: r.role }, ip });
@@ -241,7 +241,8 @@ const toDates = (e: Selectable<Events>) => ({
   applicationStartsAt: iso(e.application_starts_at), applicationEndsAt: iso(e.application_ends_at), trainingStartsAt: iso(e.training_starts_at),
   jamStartsAt: iso(e.jam_starts_at), jamEndsAt: iso(e.jam_ends_at), resultsAt: iso(e.results_at),
 });
-async function countOrganizers(db: Queryable, eventId: string) {
-  const r = await db.selectFrom('role_assignments').select((eb) => eb.fn.countAll<string>().as('n')).where('event_id', '=', eventId).where('role', '=', 'organizer').executeTakeFirstOrThrow();
+/** Hesabı kapatılmış organizatör etkinliği yönetemez, sayılmaz. */
+async function otherOrganizers(db: Queryable, eventId: string, exceptId: string) {
+  const r = await db.selectFrom('role_assignments as r').innerJoin('users as u', 'u.id', 'r.user_id').select((eb) => eb.fn.countAll<string>().as('n')).where('r.event_id', '=', eventId).where('r.role', '=', 'organizer').where('u.id', '<>', exceptId).where('u.status', '<>', 'disabled').executeTakeFirstOrThrow();
   return Number(r.n);
 }

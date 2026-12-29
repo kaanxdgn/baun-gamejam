@@ -240,7 +240,8 @@ Etkinlik rolleri yalnızca verildikleri etkinlikte geçerlidir: başka bir etkin
 - Sistem yöneticisi kendi hesabını kapatamaz ve kendi yetkisini değiştiremez.
 - Transkripti yalnızca o etkinliğin organizatörü ve sahibi indirir.
 - Eğitmen yalnızca atandığı eğitimin materyalini, yoklamasını ve sorularını yönetir; yalnızca kendi hakedişini görür.
-- Kişi kendi hakedişini onaylayamaz.
+- Kişi kendi hakedişini onaylayamaz, kendi ücretini belirleyemez veya silemez; sistem yöneticisi bu kuralın dışındadır.
+- Kişi kendi başvurusunu puanlayamaz, öğrenci durumunu onaylayamaz ve sonucuna karar veremez.
 - Takım alanına yalnızca güncel üyeler girer; ayrılan üyenin erişimi hemen biter.
 - Jüri yalnızca kendi puanını görür ve değiştirir, onayladıktan sonra değiştiremez.
 - Hesabını silmek isteyen kişi şifresini yazar; organizatör, sistem yöneticisi ve hakedişi olan kişi kendi silemez.
