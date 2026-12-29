@@ -17,7 +17,7 @@ flowchart LR
 |---|---|
 | VPS | Ubuntu 24.04, 2 işlemci, 4 GB bellek, 40 GB disk, bir IPv4 adresi, root erişimi. 2 GB bellekle de çalışır, derleme yavaşlar |
 | Alan adı | HTTPS için zorunludur; IP adresiyle kurulmaz. Ücretli alan adı şart değildir, duckdns.org ücretsiz ad verir |
-| E-posta | Brevo gibi bir SMTP hesabı. Sonradan da eklenebilir |
+| E-posta | Gmail uygulama şifresi (2 Adımlı Doğrulama açık hesapta https://myaccount.google.com/apppasswords) veya Brevo gibi bir SMTP hesabı. Sonradan da eklenebilir |
 
 ## 2. SSH anahtarı (kendi bilgisayarında)
 
@@ -56,7 +56,7 @@ Betik alan adını, demo hesaplarının şifresini ve istersen SMTP bilgilerini 
 
 Demo şifresi bilgisayarındakinden farklı olmalıdır. Sonradan değiştirmek var olan hesapların şifresini değiştirmez.
 
-E-postayı sonradan ayarlamak için: `bash /opt/gamejam/deploy/kur.sh eposta`
+E-postayı sonradan ayarlamak için: `bash /opt/gamejam/deploy/kur.sh eposta`. Bilgileri sorar ve bir deneme e-postası gönderir. Kişisel Gmail günde yaklaşık 500 alıcıyla sınırlıdır; büyük duyurular için Brevo gibi bir servis kullan.
 
 ## 5. Şifreyle girişi kapat
 

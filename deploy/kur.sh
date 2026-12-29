@@ -10,10 +10,15 @@ sor() { local y; read -r -p "$1" y </dev/tty; printf '%s' "$y"; }
 gizli() { local y; read -r -s -p "$1" y </dev/tty; printf '\n' >/dev/tty; printf '%s' "$y"; }
 evet() { case "$(sor "$1 (e/h): ")" in e|E|evet|Evet) return 0 ;; *) return 1 ;; esac; }
 url_kodla() { local LC_ALL=C s="$1" i c; for ((i = 0; i < ${#s}; i++)); do c="${s:i:1}"; case "$c" in [a-zA-Z0-9._~-]) printf '%s' "$c" ;; *) printf '%%%02X' "'$c" ;; esac; done; }
+adres_sor() { local a; while :; do a="$(sor "$1")"; [[ "$a" =~ ^[^\ \'\"\<\>@]+@[^\ \'\"\<\>@]+\.[a-zA-Z]+$ ]] && break; uyari "Geçerli bir e-posta adresi yaz." >/dev/tty; done; printf '%s' "$a"; }
 eposta_sor() {
   local sunucu kullanici anahtar gonderen
-  sunucu="$(sor 'SMTP sunucusu [smtp-relay.brevo.com]: ')"; kullanici="$(sor 'SMTP kullanıcı adı: ')"; anahtar="$(gizli 'SMTP anahtarı (yazarken görünmez): ')"
-  while :; do gonderen="$(sor 'Gönderen adres (doğruladığın adres): ')"; [[ "$gonderen" =~ ^[^\ \'\"\<\>@]+@[^\ \'\"\<\>@]+\.[a-zA-Z]+$ ]] && break; uyari "Geçerli bir e-posta adresi yaz."; done
+  if [ "$(sor 'E-postalar nereden gitsin? 1) Gmail  2) Brevo veya başka SMTP: ')" = 2 ]; then
+    sunucu="$(sor 'SMTP sunucusu [smtp-relay.brevo.com]: ')"; kullanici="$(sor 'SMTP kullanıcı adı: ')"; anahtar="$(gizli 'SMTP anahtarı (yazarken görünmez): ')"; gonderen="$(adres_sor 'Gönderen adres (doğruladığın adres): ')"
+  else
+    sunucu=smtp.gmail.com; gonderen="$(adres_sor 'Gmail adresi: ')"; kullanici="$gonderen"
+    while :; do anahtar="$(gizli 'Uygulama şifresi (16 harf, yazarken görünmez): ' | tr -d ' ')"; [[ "$anahtar" =~ ^[a-zA-Z]{16}$ ]] && break; uyari "16 harf olmalı. Normal Gmail şifren değil: https://myaccount.google.com/apppasswords"; done
+  fi
   SMTP_URL="smtp://$(url_kodla "$kullanici"):$(url_kodla "$anahtar")@${sunucu:-smtp-relay.brevo.com}:587"; MAIL_FROM="BAUN Game Jam <$gonderen>"
 }
 
@@ -23,7 +28,8 @@ if [ "${1:-}" = eposta ]; then
   yeni="$(grep -vE '^(SMTP_URL|MAIL_FROM)=' "$AYAR")"
   ( umask 077; printf "%s\nSMTP_URL='%s'\nMAIL_FROM='%s'\n" "$yeni" "$SMTP_URL" "$MAIL_FROM" >"$AYAR" )
   dc --progress quiet up -d app; bekle || dur "Uygulama açılamadı: docker logs gamejam-app-1 --tail 40"
-  tamam "E-posta ayarlandı. Sitede \"Şifremi unuttum\" ile dene."; exit 0
+  dc exec -T app node apps/api/dist/src/tools/mail-setup.js --dene "$(adres_sor 'Deneme e-postası kime gitsin?: ')" || dur "Ayar yazıldı ama deneme gönderilemedi. Bilgileri düzeltmek için yeniden çalıştır: bash deploy/kur.sh eposta"
+  tamam "E-posta ayarlandı."; exit 0
 fi
 
 if [ ! -f "$AYAR" ]; then
@@ -45,7 +51,7 @@ if [ ! -f "$AYAR" ]; then
     done
   fi
   SMTP_URL=kapali; MAIL_FROM='BAUN Game Jam <noreply@example.com>'
-  if evet "E-posta gönderimi şimdi ayarlansın mı? Brevo SMTP bilgilerin hazırsa evet de"; then eposta_sor; fi
+  if evet "E-posta gönderimi şimdi ayarlansın mı? Gmail uygulama şifren veya SMTP bilgilerin hazırsa evet de"; then eposta_sor; fi
   ( umask 077; cat >"$AYAR" <<AYARLAR
 # kur.sh üretti. Gizlidir: paylaşma, depoya ekleme.
 ALAN_ADI='$ALAN_ADI'

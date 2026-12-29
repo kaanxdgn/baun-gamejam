@@ -4,6 +4,7 @@
 
 - VPS'te yayın: tek komutla kurulum (Docker, PostgreSQL, otomatik HTTPS, güvenlik duvarı), yedek alıp gerekirse eski sürüme dönen güncelleme, her gece yedek, yedekten dönme
 - Sunucu kurulumu GitHub'daki otomatik testlere eklendi
+- `npm run eposta`: Gmail ile gönderimi sorar, dener ve ayarlar. E-posta ayarlı değilken sunucu açılışta uyarır
 
 ## 1.1.0 (29 Aralık 2026)
 

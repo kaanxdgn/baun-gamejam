@@ -26,6 +26,7 @@
     "docs:matrix": "npm run docs:matrix -w @gj/api",
     "backup": "npm run backup -w @gj/api --",
     "restore": "npm run restore -w @gj/api --",
+    "eposta": "npm run build -w @gj/shared && npm run build -w @gj/api && npm run -s eposta -w @gj/api",
     "start": "npm run start:prod -w @gj/api",
     "perf": "npm run build && npm run perf -w @gj/api",
     "docs:api": "npm run docs:api -w @gj/api",

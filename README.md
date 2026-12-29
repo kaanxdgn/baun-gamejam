@@ -16,7 +16,18 @@ Gerekenler: Node.js 22.12 veya üstü, Docker Desktop (veya PostgreSQL 16).
 6. Bir uçbirimde `npm run dev:api`, ikincisinde `npm run dev:web` çalıştır.
 7. http://localhost:5173 adresini aç.
 
-Geliştirmede e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyası olarak yazılır.
+### E-posta
+
+Ayar yapılmadıkça e-posta gönderilmez; `apps/api/var/mail` klasörüne metin dosyası olarak yazılır. Gerçekten göndermek için Gmail yeterlidir:
+
+1. Google hesabında **2 Adımlı Doğrulama**'yı aç.
+2. https://myaccount.google.com/apppasswords adresinde bir **uygulama şifresi** üret (16 harf).
+3. `npm run eposta` çalıştır. Adresi ve şifreyi sorar, bir deneme e-postası gönderir ve çalışırsa `apps/api/.env` dosyasına yazar.
+4. `npm run dev:api` penceresini kapatıp yeniden başlat.
+
+E-postalardaki bağlantılar `APP_URL` adresini açar. Geliştirmede bu `localhost` olduğu için bağlantı yalnızca sitenin çalıştığı bilgisayarda açılır. Örnek hesapların `example.com` adreslerine hiçbir zaman gönderilmez.
+
+Hesap açabilen e-posta uzantıları **Yönetim > Ayarlar** ekranından yönetilir. Varsayılan `ogr.balikesir.edu.tr` adresidir; yönerge yalnızca üniversite öğrencilerini ister.
 
 Canlıda tarayıcı oyunlarını ayrı bir alan adından sunmak için `GAMES_ORIGIN` ayarlanabilir. Boşsa oyunlar aynı adresten, yalıtılmış olarak çalışır.
 
