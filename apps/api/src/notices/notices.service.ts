@@ -70,6 +70,8 @@ export class NoticesService {
       const a = await trx.deleteFrom('announcements').where('id', '=', id).where('event_id', '=', eventId).returning('title').executeTakeFirst();
       if (!a) throw notFound('Duyuru bulunamadı.');
       await trx.deleteFrom('notifications').where('dedupe_key', '=', `announcement:${id}`).execute();
+      // Gönderilmemiş e-postalar da iptal olur; gönderilenlerin kaydı kalır.
+      await trx.deleteFrom('email_outbox').where('dedupe_key', 'like', `announcement:${id}:%`).where('status', 'in', ['queued', 'failed']).execute();
       await audit(trx, { actorId: auth.userId, action: 'announcement.removed', eventId, entityType: 'announcement', entityId: id, detail: { title: a.title }, ip });
     });
   }

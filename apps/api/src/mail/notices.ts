@@ -4,10 +4,11 @@ import { render } from './templates';
 export interface NoticeInput { userIds: string[]; eventId?: string | null; kind: string; title: string; body?: string; link?: string | null; dedupeKey?: string }
 
 /** Uygulama içi bildirim. İş kaydıyla aynı transaction'da yazılır; aynı dedupeKey kişi başına bir kez işlenir. */
+const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 export async function notify(db: Queryable, n: NoticeInput) {
   const users = [...new Set(n.userIds)];
   if (!users.length) return;
-  await db.insertInto('notifications').values(users.map((user_id) => ({ user_id, event_id: n.eventId ?? null, kind: n.kind, title: n.title.slice(0, 200), body: (n.body ?? '').slice(0, 1000), link: n.link ?? null, dedupe_key: n.dedupeKey ?? null })))
+  await db.insertInto('notifications').values(users.map((user_id) => ({ user_id, event_id: n.eventId ?? null, kind: n.kind, title: clip(n.title, 200), body: clip(n.body ?? '', 1000), link: n.link ?? null, dedupe_key: n.dedupeKey ?? null })))
     .onConflict((oc) => oc.columns(['user_id', 'dedupe_key']).doNothing()).execute();
 }
 

@@ -14,6 +14,7 @@ import { DATABASE, type Database, type Queryable, type Trx } from '../db/databas
 import type { Certificates, Events } from '../db/types';
 import { enqueueEmail } from '../mail/outbox';
 import { render } from '../mail/templates';
+import { lockActiveEvent } from '../training/access';
 
 const KINDS = Object.keys(CERTIFICATE_KINDS) as CertificateKind[];
 const base = { auto: true, minAttendance: 0, requireSubmission: false, signName: '', signTitle: '' };
@@ -47,12 +48,13 @@ export class CertificatesService {
     if (wrong !== undefined) throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { body: `{{${wrong}}} bu belgede kullanılamaz` });
     const row = { title: t.title, body: t.body, conditions: JSON.stringify({ auto: t.auto, minAttendance: t.minAttendance, requireSubmission: t.requireSubmission }), design: JSON.stringify({ signName: t.signName, signTitle: t.signTitle }) };
     await this.db.transaction().execute(async (trx) => {
+      await lockActiveEvent(trx, eventId);
       await trx.insertInto('certificate_templates').values({ event_id: eventId, kind, ...row }).onConflict((oc) => oc.columns(['event_id', 'kind']).doUpdateSet(row)).execute();
       await audit(trx, { actorId: auth.userId, action: 'certificate.template_saved', eventId, detail: { kind }, ip });
     });
   }
 
-  /** Belgeyi hak edebilecek herkes ve koşulu sağlayıp sağlamadığı. Kurallar şablondaki koşullardan okunur. */
+  /** Belgeyi hak edebilecek herkes ve koşulu sağlayıp sağlamadığı. Kurallar şablondaki koşullardan okunur. Kişisel verisi silinmiş hesap, arşivde rolü kalsa da listeye girmez. */
   private async candidates(db: Queryable, e: Selectable<Events>, templates: CertificateTemplate[]): Promise<Candidate[]> {
     const common = { etkinlik: e.name, yil: String(e.year) };
     const rule = (k: CertificateKind) => templates.find((t) => t.kind === k)!;
@@ -64,7 +66,7 @@ export class CertificatesService {
       LEFT JOIN LATERAL (SELECT sum(extract(epoch FROM tr.ends_at - tr.starts_at) / 60) AS minutes FROM trainings tr WHERE tr.event_id = r.event_id AND tr.cancelled_at IS NULL
         AND EXISTS (SELECT 1 FROM attendance_sessions a JOIN attendance_records c ON c.session_id = a.id WHERE a.training_id = tr.id AND c.user_id = u.id AND c.status IN ('present', 'late'))) m ON true
       LEFT JOIN team_members tm ON tm.event_id = r.event_id AND tm.user_id = u.id AND tm.left_at IS NULL LEFT JOIN teams t ON t.id = tm.team_id LEFT JOIN games g ON g.team_id = t.id
-      WHERE r.event_id = ${e.id} AND r.role = 'participant' ORDER BY u.full_name`.execute(db);
+      WHERE r.event_id = ${e.id} AND r.role = 'participant' AND u.erased_at IS NULL ORDER BY u.full_name`.execute(db);
     const out: Candidate[] = people.map((x) => {
       const lacks = [p.minAttendance > 0 && Number(x.percent ?? 0) < p.minAttendance && (x.percent === null ? 'yoklama kaydı yok' : `devam %${trNumber(Math.floor(Number(x.percent)))}, en az %${p.minAttendance} gerekli`), p.requireSubmission && !x.submitted && 'teslim edilmiş oyunu yok'].filter(Boolean);
       return { kind: 'participant', userId: x.id, fullName: x.full_name, email: x.email, awardId: null, eligible: !lacks.length, note: lacks.join(', '), vars: { ...common, saat: trNumber(Number(x.minutes ?? 0) / 60), devam: trNumber(Math.floor(Number(x.percent ?? 0))), takim: x.team ?? '', oyun: x.game ?? '' } };
@@ -74,16 +76,16 @@ export class CertificatesService {
       FROM role_assignments r JOIN users u ON u.id = r.user_id
       LEFT JOIN (training_staff s JOIN trainings t ON t.id = s.training_id AND t.cancelled_at IS NULL AND t.ends_at <= now()) ON s.user_id = u.id AND s.role::text = r.role::text AND t.event_id = r.event_id
       LEFT JOIN earnings ea ON ea.training_id = t.id AND ea.user_id = u.id
-      WHERE r.event_id = ${e.id} AND r.role IN ('instructor', 'assistant_instructor') GROUP BY u.id, r.role ORDER BY u.full_name`.execute(db);
+      WHERE r.event_id = ${e.id} AND r.role IN ('instructor', 'assistant_instructor') AND u.erased_at IS NULL GROUP BY u.id, r.role ORDER BY u.full_name`.execute(db);
     for (const x of staff) out.push({ kind: x.role, userId: x.id, fullName: x.full_name, email: x.email, awardId: null, eligible: !!x.titles, note: x.titles ? '' : 'tamamlanmış eğitimi yok', vars: { ...common, saat: trNumber(Number(x.minutes ?? 0) / 60), egitimler: x.titles ?? '' } });
     const { rows: jury } = await sql<{ id: string; full_name: string; email: string; done: string; total: string }>`
       SELECT u.id, u.full_name, u.email, (SELECT count(*) FROM jury_evaluations v WHERE v.event_id = r.event_id AND v.jury_id = u.id AND v.status = 'submitted') AS done,
         (SELECT count(*) FROM games g WHERE g.event_id = r.event_id AND EXISTS (SELECT 1 FROM game_submissions s WHERE s.game_id = g.id)) AS total
-      FROM role_assignments r JOIN users u ON u.id = r.user_id WHERE r.event_id = ${e.id} AND r.role = 'jury' ORDER BY u.full_name`.execute(db);
+      FROM role_assignments r JOIN users u ON u.id = r.user_id WHERE r.event_id = ${e.id} AND r.role = 'jury' AND u.erased_at IS NULL ORDER BY u.full_name`.execute(db);
     for (const x of jury) out.push({ kind: 'jury', userId: x.id, fullName: x.full_name, email: x.email, awardId: null, eligible: Number(x.done) > 0 && Number(x.done) >= Number(x.total), note: Number(x.done) < Number(x.total) || !Number(x.done) ? `${x.done} / ${x.total} oyunu değerlendirdi` : '', vars: { ...common, oyun_sayisi: x.done } });
     if (e.results_finalized_at) {
       const winners = await db.selectFrom('awards as a').innerJoin('games as g', 'g.id', 'a.winner_game_id').innerJoin('teams as t', 't.id', 'g.team_id').innerJoin('team_members as m', (j) => j.onRef('m.team_id', '=', 't.id').on('m.left_at', 'is', null)).innerJoin('users as u', 'u.id', 'm.user_id')
-        .select(['a.id as award_id', 'a.name as award', 'g.name as game', 't.name as team', 'u.id', 'u.full_name', 'u.email']).where('a.event_id', '=', e.id).orderBy('a.sort_order').orderBy('u.full_name').execute();
+        .select(['a.id as award_id', 'a.name as award', 'g.name as game', 't.name as team', 'u.id', 'u.full_name', 'u.email']).where('a.event_id', '=', e.id).where('u.erased_at', 'is', null).orderBy('a.sort_order').orderBy('u.full_name').execute();
       for (const w of winners) out.push({ kind: 'award', userId: w.id, fullName: w.full_name, email: w.email, awardId: w.award_id, eligible: true, note: w.award, vars: { ...common, odul: w.award, oyun: w.game, takim: w.team } });
     }
     return out;

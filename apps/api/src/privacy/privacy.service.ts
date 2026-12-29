@@ -33,7 +33,7 @@ export class PrivacyService {
   /** Kişinin sistemdeki kendi verisi. Başkalarının özel notu ve jüri kimliği kişinin verisi değildir, eklenmez. */
   async export(auth: Auth) {
     const id = auth.userId;
-    const [user, roles, applications, attendance, teams, certificates, media, questions, earnings] = await Promise.all([
+    const [user, roles, applications, attendance, teams, certificates, media, questions, earnings, creativeInputs, comments, ratings, devlogs, supportRequests] = await Promise.all([
       this.db.selectFrom('users').select(['email', 'full_name', 'phone', 'bio', 'github_url', 'portfolio_url', 'created_at']).where('id', '=', id).executeTakeFirstOrThrow(),
       this.db.selectFrom('role_assignments as r').leftJoin('events as e', 'e.id', 'r.event_id').select(['r.role', 'e.name as event', 'r.created_at']).where('r.user_id', '=', id).execute(),
       this.db.selectFrom('applications as a').innerJoin('events as e', 'e.id', 'a.event_id').innerJoin('departments as d', 'd.id', 'a.department_id').select(['e.name as event', 'a.full_name', 'a.student_no', 'a.phone', 'a.email', 'd.name as department', 'a.class_year', 'a.gpa', 'a.category', 'a.github_url', 'a.portfolio_url', 'a.experience', 'a.tools', 'a.motivation', 'a.extra', 'a.status', 'a.created_at']).where('a.user_id', '=', id).execute(),
@@ -43,8 +43,13 @@ export class PrivacyService {
       this.db.selectFrom('media_posts').select(['caption', 'is_public', 'created_at']).where('author_id', '=', id).where('status', '<>', 'removed').execute(),
       this.db.selectFrom('training_questions').select(['body', 'created_at']).where('author_id', '=', id).execute(),
       this.db.selectFrom('earnings as x').innerJoin('trainings as t', 't.id', 'x.training_id').select(['t.title as training', 'x.approved_minutes', 'x.amount_kurus', 'x.status']).where('x.user_id', '=', id).execute(),
+      this.db.selectFrom('creative_inputs as c').innerJoin('events as e', 'e.id', 'c.event_id').select(['e.name as event', 'c.kind', 'c.value', 'c.updated_at']).where('c.user_id', '=', id).orderBy('c.kind').orderBy('c.position').execute(),
+      this.db.selectFrom('media_comments').select(['body', 'created_at']).where('author_id', '=', id).where('status', '<>', 'removed').execute(),
+      this.db.selectFrom('training_ratings as r').innerJoin('trainings as t', 't.id', 'r.training_id').select(['t.title as training', 'r.rating', 'r.comment', 'r.created_at']).where('r.user_id', '=', id).execute(),
+      this.db.selectFrom('devlogs').select(['title', 'body', 'created_at']).where('author_id', '=', id).execute(),
+      this.db.selectFrom('support_requests').select(['subject', 'body', 'status', 'created_at']).where('created_by', '=', id).execute(),
     ]);
-    return { exportedAt: new Date().toISOString(), user, roles, applications, attendance, teams, certificates, media, questions, earnings };
+    return { exportedAt: new Date().toISOString(), user, roles, applications, attendance, teams, certificates, media, questions, earnings, creativeInputs, comments, ratings, devlogs, supportRequests };
   }
 
   async eraseSelf(auth: Auth, password: string, ip: string) {
@@ -74,6 +79,8 @@ export class PrivacyService {
       await trx.updateTable('invitations').set({ status: 'cancelled' }).where('status', '=', 'pending').where('application_id', 'in', apps.length ? apps.map((a) => a.id) : ['00000000-0000-0000-0000-000000000000']).execute();
       await anonymize(trx, apps.map((a) => a.id));
       if (posts.length) await trx.updateTable('media_posts').set({ status: 'removed', caption: '', is_public: false }).where('id', 'in', posts.map((p) => p.id)).execute();
+      // Etiketlenenlere giden bildirimde paylaşanın adı yazar.
+      if (posts.length) await trx.deleteFrom('notifications').where('dedupe_key', 'in', posts.map((p) => `tag:${p.id}`)).execute();
       await trx.updateTable('media_comments').set({ status: 'removed', body: '-' }).where('author_id', '=', userId).execute();
       for (const t of ['media_tags', 'media_likes', 'notifications', 'sessions', 'account_tokens', 'creative_inputs'] as const) await trx.deleteFrom(t).where('user_id', '=', userId).execute();
       await trx.deleteFrom('email_outbox').where('user_id', '=', userId).execute();

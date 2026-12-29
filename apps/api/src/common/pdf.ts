@@ -38,8 +38,9 @@ export async function certificatePdf(c: CertificatePdf): Promise<Buffer> {
   while (size > 22 && doc.fontSize(size).widthOfString(c.holderName) > width) size -= 2;
   doc.fontSize(size).fillColor('#141414').text(c.holderName, left, doc.y + 34, { width });
   doc.rect(left, doc.y + 6, 72, 5).fill(c.accent);
-  doc.fillColor('#333333').font('body').fontSize(14).text(c.body, left, doc.y + 26, { width, lineGap: 5, height: 170, ellipsis: true });
-  const foot = H - 104;
+  // Metin imza satırına kadar olan yere sığar; taşan kısım üç noktayla kesilir.
+  const foot = H - 104, start = doc.y + 26;
+  doc.fillColor('#333333').font('body').fontSize(14).text(c.body, left, start, { width, lineGap: 5, height: Math.min(170, foot - 24 - start), ellipsis: true });
   doc.fillColor('#141414').font('body').fontSize(11).text(trDate(c.issuedAt), left, foot + 18, { width: width / 2 });
   if (c.signName) doc.font('bold').fontSize(12).text(c.signName, left + width / 2, foot, { width: width / 2, align: 'right' }).font('body').fontSize(11).text(c.signTitle, { width: width / 2, align: 'right' });
   if (c.sample) doc.save().rotate(-24, { origin: [W / 2 + 80, H / 2] }).font('head').fontSize(120).fillColor('#b3261e').fillOpacity(0.16).text('ÖRNEK', left, H / 2 - 70, { lineBreak: false }).restore();

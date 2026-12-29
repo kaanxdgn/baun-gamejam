@@ -7,7 +7,9 @@ const when = z.iso.datetime({ offset: true, error: 'Tarih ve saat seç' });
 const day = z.iso.date('Tarih seç');
 const eventRoles = ROLES.filter((r) => r !== 'system_admin') as [EventRole, ...EventRole[]];
 /** Tutar arayüzde TL olarak yazılır, veritabanında kuruş olarak tam sayı saklanır. */
-const money = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.replace(',', '.')) : v), z.coerce.number('Tutar yaz').min(0, 'Tutar negatif olamaz').max(100_000_000, 'Tutar çok yüksek')).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4, 'En fazla iki ondalık basamak yaz');
+/** Türkçe yazım: 1.250 bin iki yüz elli liradır, 1.234,56 kuruşludur. Binlik noktalar atılır, virgül ondalık ayracı olur. */
+const readAmount = (v: string) => (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(v) ? v.replaceAll('.', '') : v).replace(',', '.');
+const money = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : readAmount(v.trim())) : v), z.coerce.number('Tutar yaz').min(0, 'Tutar negatif olamaz').max(100_000_000, 'Tutar çok yüksek')).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4, 'En fazla iki ondalık basamak yaz');
 
 // Ayarlar
 export const mediaSettingsSchema = z.object({ uploads: z.boolean(), publicPosts: z.enum(['members', 'organizers']) });
@@ -40,7 +42,7 @@ export const mediaReportSchema = z.object({ reason: z.string().trim().min(5, 'So
 export const moderateSchema = z.object({ action: z.enum(['hide', 'restore', 'dismiss']), reason: blankToNull(text(500)).default(null) }).refine((m) => m.action !== 'hide' || (m.reason?.length ?? 0) >= 5, { path: ['reason'], message: 'En az 5 karakterlik bir gerekçe yaz' });
 export const albumSchema = z.object({ name: z.string().trim().min(2, 'Albüm adı yaz').max(80) });
 export interface MediaPost { id: string; type: 'image' | 'video'; caption: string; url: string; thumbUrl: string | null; width: number | null; height: number | null; author: string; album: string | null; isPublic: boolean; hidden: boolean; likes: number; comments: number; liked: boolean; createdAt: string; teams: { id: string; name: string }[] }
-export interface MediaDetail extends MediaPost { eventId: string; albumId: string | null; people: { id: string; name: string }[]; commentList: { id: string; author: string; body: string; canDelete: boolean; createdAt: string }[]; canEdit: boolean; canModerate: boolean; isMember: boolean; taggedMe: boolean }
+export interface MediaDetail extends MediaPost { eventId: string; albumId: string | null; people: { id: string; name: string }[]; commentList: { id: string; author: string; body: string; canDelete: boolean; createdAt: string }[]; canEdit: boolean; canModerate: boolean; isMember: boolean; taggedMe: boolean; locked: boolean }
 export interface MediaList { items: MediaPost[]; total: number; page: number; pageSize: number; albums: { id: string; name: string; count: number }[]; canUpload: boolean; canPublish: boolean; canModerate: boolean; eventId: string; eventName: string }
 export interface MediaReport { postId: string; post: MediaPost; reports: { reason: string; reporter: string; createdAt: string }[]; moderationReason: string | null }
 export interface TagOptions { people: { id: string; name: string }[]; teams: { id: string; name: string }[] }

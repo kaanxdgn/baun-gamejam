@@ -33,7 +33,7 @@
 - **Eş zamanlı düzenleme**: `events.version` eşleşmezse kayıt 409 ile reddedilir.
 - **E-posta kesintisi**: iş kaydı kalır, e-posta artan aralıklarla 6 kez denenir, sonra yönetici elle dener.
 - **Tek kullanımlık bağlantı**: anahtar gönderim anında üretilir, veritabanında yalnızca SHA-256 özeti durur, tek `UPDATE` ile harcanır.
-- **Arşiv**: etkinlik ve teması tetikleyiciyle kilitlenir. Tema her etkinliğin kendi satırıdır.
+- **Arşiv**: etkinlik ve teması tetikleyiciyle kilitlenir. Galeride beğeni, yorum ve düzenleme kapanır; kişi kendi fotoğrafını ve etiketini yine kaldırabilir. Tema her etkinliğin kendi satırıdır.
 - **Aşama** saklanmaz, tarihlerden hesaplanır.
 
 - **Kontenjan**: kararlar etkinlik satırını kilitler (`SELECT ... FOR UPDATE`), sayımı sonra yapar. Tetikleyici aynı kuralı ikinci kez denetler.
