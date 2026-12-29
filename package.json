@@ -1,7 +1,7 @@
 {
   "name": "baun-gamejam",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "BAÜN Oyun Geliştirme Kampı ve Game Jam Yönetim Platformu",
   "engines": {
     "node": ">=22.12"

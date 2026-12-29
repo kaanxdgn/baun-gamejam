@@ -24,7 +24,7 @@ export function Shell() {
   return (
     <>
       <a className="skip" href="#icerik">İçeriğe geç</a>
-      <header className="top">
+      <header className={pathname === '/' ? `top top-over${open ? ' top-open' : ''}` : 'top'}>
         <Link to="/" className="brand"><img src="/icon.svg" alt="" width="28" height="28" />BAÜN Game Jam</Link>
         <button className="btn menu-btn" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>Menü</button>
         <nav id="menu" className={open ? 'menu open' : 'menu'} aria-label="Ana menü">

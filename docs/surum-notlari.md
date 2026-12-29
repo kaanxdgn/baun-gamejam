@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## 1.1.0 (29 Aralık 2026)
+
+- Yeni görünüm: kaydırdıkça kartuşu takılan, parçalarına ayrılan ve kameranın ekranının içine girdiği 3B el konsolu, klavye ve dokunmayla oynanabilen blok oyunu, etkinlik kartuşları, yeni açık ve koyu renkler, piksel yazı tipi
+- Sunucu, veritabanı, yetkiler ve diğer ekranların işleyişi değişmedi
+
 ## 1.0.0 (28 Aralık 2026)
 
 - Güvenlik testleri: etkinlikler arası erişim taraması, enjeksiyon, toplu atama, üretim başlıkları

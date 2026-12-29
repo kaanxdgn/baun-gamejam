@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { get } from '../lib/api';
 import { formatRange, readableOn } from '../lib/format';
+import { Konsol } from '../ui/blok';
 import { Empty, Failure, Loading } from '../ui/parts';
 import { EventTrack } from '../ui/track';
 
@@ -17,40 +18,42 @@ export const themeVars = (e: EventSummary) => ({
 const ORDER = ['application', 'jam', 'training', 'upcoming', 'selection', 'judging', 'finished'];
 export function Home() {
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['public-events'], queryFn: () => get<EventSummary[]>('/public/events') });
-  if (isPending) return <Loading />;
-  if (error) return <Failure error={error} retry={refetch} />;
-  const active = data.filter((e) => e.status === 'published').sort((a, b) => ORDER.indexOf(eventPhase(a)) - ORDER.indexOf(eventPhase(b)));
+  const list = data ?? [];
+  const active = list.filter((e) => e.status === 'published').sort((a, b) => ORDER.indexOf(eventPhase(a)) - ORDER.indexOf(eventPhase(b)));
   const [lead, ...rest] = active;
-  const others = [...rest, ...data.filter((e) => e.status === 'archived')];
-  if (!data.length) return <Empty title="Henüz yayınlanmış etkinlik yok"><p>Yeni bir etkinlik açıldığında burada görünecek.</p></Empty>;
+  const others = [...rest, ...list.filter((e) => e.status === 'archived')];
   return (
     <>
-      {lead && (
-        <section className="lead" style={themeVars(lead)}>
-          <div className="lead-in">
-            {lead.theme.logoUrl && <img className="lead-logo" src={lead.theme.logoUrl} alt="" />}
-            <h1>{lead.name} {lead.year}</h1>
-            <p className="lead-text">{lead.tagline}</p>
-            <EventTrack event={lead} />
-            <Link className="btn btn-event" to={`/etkinlik/${lead.slug}`}>Etkinliği incele</Link>
-          </div>
-        </section>
-      )}
-      {others.length > 0 && (
-        <section className="wrap">
-          <div className="row row-between"><h2>Diğer etkinlikler</h2><Link to="/arsiv">Arşivde ara</Link></div>
-          <ul className="posters">
-            {others.map((e) => (
-              <li key={e.id} style={themeVars(e)}>
-                <Link to={`/etkinlik/${e.slug}`} className="poster">
-                  <span className="poster-year">{e.year}</span><strong>{e.name}</strong>
-                  <span>{e.status === 'archived' ? 'Arşivlendi' : PHASE_LABELS[eventPhase(e)]}</span><span>{formatRange(e.trainingStartsAt, e.jamEndsAt)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Konsol lead={lead} />
+      <section className="shelf" id="etkinlikler" aria-label="Etkinlikler">
+        <div className="shelf-in">
+          {isPending ? <Loading /> : error ? <Failure error={error} retry={refetch} /> : !list.length ? <Empty title="Henüz yayınlanmış etkinlik yok"><p>Yeni bir etkinlik açıldığında burada görünecek.</p></Empty> : null}
+          {lead && (
+            <article className="boxed" style={themeVars(lead)}>
+              <span className="boxed-spine" aria-hidden="true">Game Jam</span>
+              <div className="boxed-face">
+              {lead.theme.logoUrl && <img className="lead-logo" src={lead.theme.logoUrl} alt="" />}
+              <h2>{lead.name} {lead.year}</h2>
+              <p className="lead-text">{lead.tagline}</p>
+              <EventTrack event={lead} />
+              <Link className="btn btn-event" to={`/etkinlik/${lead.slug}`}>Etkinliği incele</Link>
+              </div>
+            </article>
+          )}
+          {others.length > 0 && <>
+            <div className="row row-between"><h2>Diğer etkinlikler</h2><Link to="/arsiv">Arşivde ara</Link></div>
+            <ul className="carts">
+              {others.map((e) => (
+                <li key={e.id} style={themeVars(e)}>
+                  <Link to={`/etkinlik/${e.slug}`} className="cart">
+                    <span className="cart-label"><strong>{e.name}</strong><b>{e.year}</b><span className="cart-art" aria-hidden="true" /><small><span>{formatRange(e.trainingStartsAt, e.jamEndsAt)}</span><span>{e.status === 'archived' ? 'Arşivlendi' : PHASE_LABELS[eventPhase(e)]}</span></small></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>}
+        </div>
+      </section>
     </>
   );
 }

@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test';
 import { expectAccessible, login, mailLink } from './helpers';
 
 test('ziyaretçi etkinlikleri ve arşivi görür, taslağı göremez', async ({ page }) => {
+  test.slow(); // ekran kartı olmayan ortamda 3B sahne işlemciyle çizilir
   const problems: string[] = [];
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Kış Game Jam');
+  await expect(page.getByRole('heading', { level: 1, name: 'Game Jam' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Kış Game Jam/ })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('link', { name: 'Etkinliği incele' }).click();
   await expect(page.getByRole('heading', { name: 'Kurallar' })).toBeVisible();
@@ -17,6 +19,46 @@ test('ziyaretçi etkinlikleri ve arşivi görür, taslağı göremez', async ({ 
   expect(problems).toEqual([]);
   await page.goto('/etkinlik/olmayan-etkinlik');
   await expect(page.getByText('Etkinlik bulunamadı.')).toBeVisible();
+});
+
+test('ana sayfa kaydırdıkça bölümler değişir; hareket istemeyene düz liste gösterilir', async ({ page, browser }) => {
+  test.slow();
+  await page.goto('/');
+  const go = (p: number) => page.evaluate((x) => { const el = document.querySelector<HTMLElement>('.konsol')!; scrollTo(0, (el.offsetHeight - innerHeight) * x); }, p);
+  await go(0.35);
+  await expect(page.getByRole('heading', { name: 'İçini aç' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+  await expectAccessible(page);
+  await go(0.69);
+  await expect(page.getByRole('heading', { name: 'Süreye karşı' })).toBeVisible();
+  await expectAccessible(page);
+  // Konsoldaki oyun klavyeyle oynanır: ok tuşları sayfayı kaydırmaz, parça yerleşince puan gelir, Esc duraklatır.
+  await go(0);
+  await page.getByRole('button', { name: 'Hemen oyna' }).click();
+  const start = page.getByRole('button', { name: 'Başla', exact: true }), score = page.getByRole('status').filter({ hasText: /kor|konsol/ });
+  await expect(start).toBeFocused({ timeout: 20_000 });
+  await expectAccessible(page);
+  await start.press('Enter');
+  await expect(page.getByRole('button', { name: 'Duraklat' })).toBeVisible();
+  const before = await page.evaluate(() => scrollY);
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'Space']) await page.keyboard.press(key);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(score).toHaveText(/Oyun durdu\. Skorun [1-9]/);
+  await page.getByRole('button', { name: 'Devam et' }).click();
+  await expect(page.getByRole('button', { name: 'Duraklat' })).toBeVisible();
+  await go(0.9);
+  await expect(page.getByRole('heading', { name: 'Sıra sende' })).toBeHidden();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Koyu tema' }).click();
+  await expect(page.getByRole('button', { name: 'Açık tema' })).toBeVisible();
+  await expectAccessible(page);
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  const still = await ctx.newPage();
+  await still.goto('/');
+  for (const name of ['Kartuşu tak', 'İçini aç', 'Ekibini tamamla', 'Süreye karşı', 'Kupayı kaldır']) await expect(still.getByRole('heading', { name })).toBeVisible();
+  await expectAccessible(still);
+  await ctx.close();
 });
 
 test('öğrenci hesap açar, e-postadan etkinleştirir, çıkıp yeniden girer', async ({ page }) => {
