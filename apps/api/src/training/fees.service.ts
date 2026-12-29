@@ -70,6 +70,7 @@ export class FeesService {
       await lockActiveEvent(trx, eventId);
       const r = await trx.deleteFrom('fee_rates').where('id', '=', id).where('event_id', '=', eventId).returning('user_id').executeTakeFirst();
       if (!r) throw notFound('Ücret kaydı bulunamadı.');
+      if (r.user_id === auth.userId && !isAdmin(auth)) throw forbidden('Kendi ücretini değiştiremezsin.');
       await audit(trx, { actorId: auth.userId, action: 'fee.rate_removed', eventId, entityType: 'user', entityId: r.user_id, ip });
     });
   }

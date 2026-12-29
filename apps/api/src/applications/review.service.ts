@@ -121,6 +121,7 @@ export class ReviewService {
   async verify(auth: Auth, eventId: string, id: string, verified: boolean, ip: string) {
     await this.locked(eventId, async (trx) => {
       const a = await this.find(trx, eventId, id);
+      if (a.user_id === auth.userId) throw forbidden('Kendi öğrenci durumunu onaylayamazsın. Başka bir organizatör yapmalı.');
       if (!verified && a.status === 'accepted') throw conflict('decided', 'Kabul edilmiş adayın öğrenci onayı kaldırılamaz.');
       await trx.updateTable('applications').set(verified ? { student_verified_at: new Date(), student_verified_by: auth.userId } : { student_verified_at: null, student_verified_by: null }).where('id', '=', id).execute();
       await audit(trx, { actorId: auth.userId, action: verified ? 'application.verified' : 'application.verification_removed', eventId, entityType: 'application', entityId: id, ip });
@@ -130,6 +131,7 @@ export class ReviewService {
   async manualDecision(auth: Auth, eventId: string, id: string, input: z.infer<typeof decisionSchema>, ip: string) {
     await this.locked(eventId, async (trx) => {
       const a = await this.find(trx, eventId, id);
+      if (a.user_id === auth.userId) throw forbidden('Kendi başvurun hakkında karar veremezsin. Başka bir organizatör yapmalı.');
       await decide(trx, a, input.status, { actorId: auth.userId, manual: true, reason: input.reason });
       await audit(trx, { actorId: auth.userId, action: 'application.decided', eventId, entityType: 'application', entityId: id, detail: { from: a.status, to: input.status, reason: input.reason }, ip });
     });
