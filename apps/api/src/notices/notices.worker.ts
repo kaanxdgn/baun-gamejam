@@ -30,7 +30,7 @@ export class AnnouncementWorker extends IntervalWorker {
       if (!a.roles.length) return true;
       const people = await audienceOf(trx, a.event_id, a.roles);
       const key = `announcement:${a.id}`;
-      await notify(trx, { userIds: people.map((p) => p.id), eventId: a.event_id, kind: 'announcement', title: a.title, body: a.body, dedupeKey: key });
+      await notify(trx, { userIds: people.map((p) => p.id), eventId: a.event_id, kind: 'announcement', title: a.title, body: a.body, link: `/kamp/${a.event_id}?bolum=duyurular`, dedupeKey: key });
       if (a.send_email) for (const p of people) await enqueueEmail(trx, { to: p.email, userId: p.id, eventId: a.event_id, template: 'announcement', params: { baslik: a.title, metin: a.body }, dedupeKey: `${key}:${p.id}` });
       return true;
     });
