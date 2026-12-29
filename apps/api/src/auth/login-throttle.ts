@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import type { Database } from '../db/database';
+import type { Database, Queryable } from '../db/database';
 
 const WINDOW_MINUTES = 15;
 /** Aynı adresten aynı hesaba 5; bir hesaba toplam 50; bir adresten toplam 100 deneme. */
@@ -25,8 +25,14 @@ export async function consumeLoginAttempt(db: Database, email: string, ip: strin
   return true;
 }
 
-export async function clearLoginAttempts(db: Database, email: string, ip: string) {
-  const [pair, account, address] = keysFor(email, ip);
+/** Şifresini e-postasından sıfırlayan kişinin kilidi açılır; adresin toplam sayacı değişmez. */
+export async function unlockLogin(db: Queryable, email: string, ip: string) {
+  const [pair, account] = keysFor(email, ip);
   await db.deleteFrom('login_throttles').where('key', 'in', [pair.key, account.key]).execute();
+}
+
+export async function clearLoginAttempts(db: Database, email: string, ip: string) {
+  const address = keysFor(email, ip)[2];
+  await unlockLogin(db, email, ip);
   await db.updateTable('login_throttles').set((eb) => ({ attempts: eb(eb.ref('attempts'), '-', 1) })).where('key', '=', address.key).where('attempts', '>', 0).execute();
 }

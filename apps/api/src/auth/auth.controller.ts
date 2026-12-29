@@ -35,7 +35,7 @@ export class AuthController {
     this.sessions.clearCookie(res);
   }
 
-  @SignedIn({ beforePasswordChange: true }) @Post('change-password') @HttpCode(204)
+  @SignedIn({ beforePasswordChange: true }) @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('change-password') @HttpCode(204)
   async changePassword(@CurrentAuth() auth: Auth, @ZBody(changePasswordSchema) body: z.infer<typeof changePasswordSchema>, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     this.sessions.setCookie(res, (await this.auth.changePassword(auth, body, req)).token);
   }
