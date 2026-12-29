@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import { API_ROOT, loadEnvFile } from '../config';
+import { explainDb } from '../db/explain';
 
 export const uploadRoot = () => (process.env.UPLOAD_DIR ? resolve(process.env.UPLOAD_DIR) : join(API_ROOT, 'var', 'uploads'));
 /** pg_dump sunucudan eski sürümde olamaz. Bilgisayarda sunucuyla aynı sürüm yoksa Docker'daki PostgreSQL araçları kullanılır. Şifre komut satırına değil ortam değişkenine yazılır; süreç listesinde görünmez. */
@@ -59,5 +60,5 @@ if (require.main === module) {
   loadEnvFile();
   backup(process.env.DATABASE_URL!, process.argv[2] ? givenPath(process.argv[2]) : join(API_ROOT, 'var', 'yedekler')).then(
     (r) => console.log(`Yedek alındı: ${r.dir}\nVeritabanı ${(r.bytes / 1024).toFixed(0)} KB, ${r.files} dosya. Bu klasör kişisel veri içerir, güvenli bir yerde sakla.`),
-    (e) => { console.error(e.message); process.exit(1); });
+    (e) => { console.error(explainDb(e)); process.exit(1); });
 }

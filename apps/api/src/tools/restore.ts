@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import { loadEnvFile } from '../config';
+import { explainDb } from '../db/explain';
 import { countRows, digest, givenPath, pgTool, serverMajor, uploadRoot } from './backup';
 
 interface Manifest { pg: number; dump: string; rows: Record<string, number>; files: Record<string, string> }
@@ -33,5 +34,5 @@ if (require.main === module) {
   loadEnvFile();
   const dir = process.argv[2], url = process.env.RESTORE_DATABASE_URL;
   if (!dir || !url) { console.error('Kullanım: RESTORE_DATABASE_URL=postgres://… npm run restore -- <yedek klasörü>'); process.exit(1); }
-  restore(givenPath(dir), url).then((r) => console.log(`Geri yüklendi ve doğrulandı: ${r.tables} tablo, ${r.rows} satır, ${r.files} dosya.`), (e) => { console.error(e.message); process.exit(1); });
+  restore(givenPath(dir), url).then((r) => console.log(`Geri yüklendi ve doğrulandı: ${r.tables} tablo, ${r.rows} satır, ${r.files} dosya.`), (e) => { console.error(explainDb(e)); process.exit(1); });
 }

@@ -6,6 +6,8 @@ services:
       POSTGRES_PASSWORD: gamejam
       POSTGRES_DB: gamejam_dev
     ports: ["127.0.0.1:5433:5432"]
+    # TCP ile bakılır; ilk kurulumda iki veritabanı da oluşmadan "hazır" demez.
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U gamejam -d gamejam_test"], interval: 2s, timeout: 3s, retries: 30 }
     volumes: ["dbdata:/var/lib/postgresql/data", "./docs/docker-init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
 volumes:
   dbdata:

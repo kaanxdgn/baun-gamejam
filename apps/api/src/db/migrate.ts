@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import { API_ROOT, loadEnvFile } from '../config';
+import { explainDb } from './explain';
 
 /** migrations klasöründeki SQL dosyalarını sırayla ve her birini kendi transaction'ında uygular. */
 export async function migrate(url: string, log: (m: string) => void = console.log) {
@@ -39,5 +40,5 @@ export async function migrate(url: string, log: (m: string) => void = console.lo
 
 if (require.main === module) {
   loadEnvFile();
-  migrate(process.env.DATABASE_URL!).then(() => console.log('Veritabanı güncel.'), (e) => { console.error(e.message); process.exit(1); });
+  migrate(process.env.DATABASE_URL!).then(() => console.log('Veritabanı güncel.'), (e) => { console.error(explainDb(e)); process.exit(1); });
 }

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "BAÜN Game Jam API",
-  "version": "1.0.0"
+  "version": "1.2.0"
  },
  "servers": [
   {
@@ -2608,7 +2608,7 @@
        "schema": {
         "type": "object",
         "properties": {
-         "file": {
+         "image": {
           "type": "string",
           "format": "binary"
          }
@@ -3823,7 +3823,7 @@
            "additionalProperties": false
           }
          },
-         "file": {
+         "transcript": {
           "type": "string",
           "format": "binary"
          }
@@ -3955,7 +3955,7 @@
            "additionalProperties": false
           }
          },
-         "file": {
+         "transcript": {
           "type": "string",
           "format": "binary"
          }
@@ -8543,7 +8543,7 @@
        "schema": {
         "type": "object",
         "properties": {
-         "file": {
+         "image": {
           "type": "string",
           "format": "binary"
          }
@@ -9355,7 +9355,7 @@
        "schema": {
         "type": "object",
         "properties": {
-         "file": {
+         "image": {
           "type": "string",
           "format": "binary"
          }
@@ -9427,7 +9427,7 @@
        "schema": {
         "type": "object",
         "properties": {
-         "file": {
+         "image": {
           "type": "string",
           "format": "binary"
          }
@@ -13801,7 +13801,7 @@
        "schema": {
         "type": "object",
         "properties": {
-         "file": {
+         "image": {
           "type": "string",
           "format": "binary"
          }
