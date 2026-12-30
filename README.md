@@ -78,5 +78,6 @@ Test raporları `reports/` klasörüne yazılır.
 - [Test raporu](docs/test-raporu.md) ve [performans raporu](docs/performans-raporu.md)
 - [Yedekleme](docs/yedekleme.md) ve [veri saklama politikası](docs/veri-saklama.md)
 - [Canlıya alma](docs/canliya-alma.md)
+- [Savunma hazırlığı](docs/savunma-hazirligi.md) (çalışma notu)
 - [Sürüm notları](docs/surum-notlari.md)
 - [Gereksinim takibi](docs/gereksinim-takibi.md)
