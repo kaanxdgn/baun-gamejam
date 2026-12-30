@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { api, errorText, get, queryClient, upload } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Check, Field, FormError, Select, TextArea, useForm } from '../ui/form';
-import { Confirm, Failure, Loading, toast } from '../ui/parts';
+import { Confirm, Failure, Loading, Tabs, toast } from '../ui/parts';
 import { Player } from '../ui/player';
 import { Clock, useServerClock } from './jam';
 
@@ -26,7 +26,7 @@ export function Team() {
   return (
     <div className="wrap"><p><Link to={`/kamp/${eventId}?bolum=yarisma`}>Yarışmaya dön</Link></p>
       <div className="row row-between"><div className="row">{t.logoUrl && <img className="team-logo" src={t.logoUrl} alt="" />}<h1>{t.name}</h1></div>{t.open && t.deadline && <Clock label="Teslime kalan" until={t.deadline} now={now} />}</div>
-      <nav className="tabs" aria-label="Takım bölümleri">{TABS.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</nav>
+      <Tabs label="Takım bölümleri" list={TABS} value={tab} onChange={(k) => setParams({ bolum: k })} />
       {tab === 'gorevler' ? <Tasks {...p} /> : tab === 'gunluk' ? <Devlogs {...p} /> : tab === 'oyun' ? <Game {...p} /> : tab === 'destek' ? <SupportList {...p} /> : <Overview {...p} />}</div>
   );
 }

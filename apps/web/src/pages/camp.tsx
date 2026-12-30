@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { api, get, useMe } from '../lib/api';
 import { formatDate, formatDateTime, formatMinutes, formatMoney, formatPercent, formatTime } from '../lib/format';
 import { Field, FormError, useForm } from '../ui/form';
-import { Empty, Failure, Loading, toast } from '../ui/parts';
+import { Empty, Failure, Loading, Tabs, toast } from '../ui/parts';
 import { CreativeTab, JamTab, SupportTab } from './jam';
 import { JuryTab } from './jury';
 
@@ -23,7 +23,7 @@ export function Camp() {
   const tab = params.get('bolum') ?? 'program';
   return (
     <div className="wrap"><h1>{name}</h1>{manages && <p><Link to={`/panel/etkinlik/${eventId}?bolum=egitimler`}>Eğitimleri yönet</Link></p>}
-      {tabs.length > 1 && <nav className="tabs" aria-label="Kamp bölümleri">{tabs.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</nav>}
+      {tabs.length > 1 && <Tabs label="Kamp bölümleri" list={tabs} value={tab} onChange={(k) => setParams({ bolum: k })} />}
       {tab === 'duyurular' ? <News id={eventId} /> : tab === 'yarisma' ? <JamTab id={eventId} /> : tab === 'girdiler' ? <CreativeTab id={eventId} /> : tab === 'juri' ? <JuryTab id={eventId} /> : tab === 'destek' ? <SupportTab id={eventId} /> : tab === 'devam' ? <Attendance id={eventId} /> : tab === 'hakedis' ? <Earnings id={eventId} /> : <Program id={eventId} />}</div>
   );
 }

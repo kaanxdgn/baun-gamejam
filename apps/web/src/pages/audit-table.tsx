@@ -1,4 +1,4 @@
-import type { AuditRow, Page } from '@gj/shared';
+import { APPLICATION_STATUS, ATTENDANCE_STATUS, type AuditRow, type Page, ROLE_LABELS, STATUS_LABELS, SUPPORT_STATUS, TASK_STATUS } from '@gj/shared';
 import { formatDateTime } from '../lib/format';
 import { Empty, Pager } from '../ui/parts';
 
@@ -20,6 +20,17 @@ const LABELS: Record<string, string> = {
 };
 export function AuditTable({ data, onPage }: { data: Page<AuditRow>; onPage: (p: number) => void }) {
   if (!data.items.length) return <Empty title="Kayıt yok" />;
-  return <><div className="table-wrap"><table><thead><tr><th>Zaman</th><th>Kişi</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody>{data.items.map((r) => <tr key={r.id}><td>{formatDateTime(r.createdAt)}</td><td>{r.actorName ?? (r.action === 'auth.login_failed' ? 'Ziyaretçi' : 'Sistem')}</td><td>{LABELS[r.action] ?? r.action}{r.eventName && <small>{r.eventName}</small>}</td><td className="detail">{describe(r.detail)}</td></tr>)}</tbody></table></div><Pager {...data} onPage={onPage} /></>;
+  return <><div className="table-wrap" tabIndex={0} role="group" aria-label="İşlem kayıtları tablosu"><table><thead><tr><th>Zaman</th><th>Kişi</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody>{data.items.map((r) => <tr key={r.id}><td>{formatDateTime(r.createdAt)}</td><td>{r.actorName ?? (r.action === 'auth.login_failed' ? 'Ziyaretçi' : 'Sistem')}</td><td>{LABELS[r.action] ?? r.action}{r.eventName && <small>{r.eventName}</small>}</td><td className="detail">{describe(r.detail)}</td></tr>)}</tbody></table></div><Pager {...data} onPage={onPage} /></>;
 }
-const describe = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join('; ');
+/** Ayrıntılar veritabanında kod adıyla durur; ekranda Türkçesi gösterilir. */
+const KEYS: Record<string, string> = {
+  accepted: 'kabul', allocated: 'teslim', amount: 'tutar', applicantMonths: 'başvuru bilgisi (ay)', applicationEndsAt: 'başvuru bitişi', applicationStartsAt: 'başvuru başlangıcı', applications: 'başvuru', cash: 'nakit', changed: 'değişen', changes: 'değişiklik', confirmationDeadline: 'katılım onayı son tarihi', contactEmail: 'iletişim e-postası', contactPhone: 'iletişim telefonu', count: 'adet',
+  description: 'açıklama', designerQuota: 'tasarımcı kontenjanı', designersPerTeam: 'takım başına tasarımcı', direction: 'yön', extras: 'takımsız kalan', filled: 'dolu girdi', from: 'önceki', games: 'oyun', hourlyRate: 'saat ücreti', isActive: 'listede', jamEndsAt: 'yarışma bitişi', jamStartsAt: 'yarışma başlangıcı', key: 'metin', kind: 'tür', label: 'oturum', location: 'konum', mailMonths: 'e-posta kaydı (ay)', mails: 'e-posta', minutes: 'dakika', missing: 'eksik değerlendirme',
+  name: 'ad', newTranscript: 'yeni transkript', note: 'not', oldAmount: 'önceki tutar', planned: 'planlanan', programmerQuota: 'programcı kontenjanı', programmersPerTeam: 'takım başına programcı', publishAt: 'yayın zamanı', reason: 'gerekçe', rejected: 'ret', replacing: 'yeniden kuruldu', resultsAt: 'sonuç tarihi', retention: 'saklama süreleri', revealAt: 'açıklanma', role: 'görev', rules: 'kurallar', scope: 'kapsam', self: 'kendisi', serialNo: 'numara', session: 'oturum', sessions: 'oturum',
+  slot: 'yer', spentAt: 'tarih', status: 'durum', studentEmailDomains: 'öğrenci e-posta uzantıları', tagline: 'kısa tanıtım', teamCount: 'takım sayısı', teams: 'takım', title: 'başlık', to: 'yeni', trainingEndsAt: 'eğitim bitişi', trainingStartsAt: 'eğitim başlangıcı', transcriptMonths: 'transkript (ay)', transcripts: 'transkript', version: 'sürüm', waitlisted: 'yedek', year: 'yıl', before: 'önceki tutar', after: 'yeni tutar',
+};
+const VALUES: Record<string, string> = { ...ATTENDANCE_STATUS, ...APPLICATION_STATUS, ...TASK_STATUS, ...SUPPORT_STATUS, ...ROLE_LABELS, ...STATUS_LABELS, participant: 'Katılımcı', award: 'Ödül', active: 'Etkin', pending: 'Etkinleştirme bekliyor', disabled: 'Kapalı', income: 'Gelir', expense: 'Gider', logo: 'Logo', cover: 'Kapak', background: 'Arka plan', application: 'Başvuru' };
+const CODED = ['from', 'to', 'role', 'kind', 'status', 'direction', 'slot', 'scope'], ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/, ISO = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
+const show = (k: string, v: unknown): string => typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : Array.isArray(v) ? v.map((x) => (k === 'changed' ? KEYS[String(x)] ?? String(x) : show(k, x))).join(', ') : typeof v === 'object' ? describe(v as Record<string, unknown>) : ISO.test(String(v)) ? formatDateTime(String(v)) : CODED.includes(k) ? VALUES[String(v)] ?? String(v) : String(v);
+/** Kimlik numaraları okuyana bir şey anlatmadığı için gösterilmez. */
+const describe = (d: Record<string, unknown>): string => Object.entries(d).filter(([, v]) => v !== null && v !== undefined && v !== '' && !ID.test(String(v))).map(([k, v]) => `${KEYS[k] ?? k}: ${show(k, v)}`).join('; ');

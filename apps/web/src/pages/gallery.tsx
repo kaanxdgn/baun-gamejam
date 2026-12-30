@@ -5,7 +5,8 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { api, errorText, get, queryClient, upload, useMe } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Check, Field, FormError, Select, TextArea, useForm } from '../ui/form';
-import { Confirm, Empty, Failure, Loading, Pager, toast } from '../ui/parts';
+import { Confirm, Empty, Failure, Loading, Pager, toast, useReturnFocus } from '../ui/parts';
+import { BlokSahne } from '../ui/sahne';
 import { themeVars } from './home';
 
 export const Tile = ({ post: p, onOpen }: { post: MediaPost; onOpen: () => void }) => (
@@ -29,7 +30,7 @@ export function Gallery() {
   if (event.error || q.error) return <Failure error={event.error ?? q.error} retry={() => { void event.refetch(); void q.refetch(); }} />;
   const d = q.data, open = params.get('paylasim');
   return (
-    <article className="event" style={themeVars(event.data)}><div className="event-body">
+    <article className="event" style={themeVars(event.data)}><BlokSahne bolum="galeri" /><div className="event-body">
       <p><Link to={`/etkinlik/${slug}`}>{event.data.name} {event.data.year}</Link></p>
       <div className="row row-between"><h1>Galeri</h1><div className="row">{d.canUpload && !adding && <button className="btn btn-main" onClick={() => setAdding(true)}>Fotoğraf veya video paylaş</button>}<Link className="btn" to={`/etkinlik/${slug}/duvar`}>Canlı duvar</Link></div></div>
       {adding && <ShareForm d={d} onDone={() => { setAdding(false); void refresh(); }} onClose={() => setAdding(false)} />}
@@ -75,6 +76,7 @@ function PostView({ id, list, onClose }: { id: string; list: MediaList; onClose:
   const q = useQuery({ queryKey: ['media-post', id], queryFn: () => get<MediaDetail>(`/public/media/${id}`) });
   const [mode, setMode] = useState<'view' | 'edit' | 'report' | 'delete'>('view');
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
+  useReturnFocus();
   const p = q.data, base = p && `/events/${p.eventId}/media/${p.id}`;
   const run = async (fn: () => Promise<unknown>, text?: string) => { try { await fn(); await refresh(); if (text) toast(text); } catch (e) { toast(errorText(e), true); } };
   return (

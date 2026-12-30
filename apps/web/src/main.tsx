@@ -5,6 +5,7 @@ import '@fontsource-variable/unbounded';
 import '@fontsource-variable/handjet';
 import './styles.css';
 import './blok.css';
+import './sahne.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type ComponentType, lazy, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

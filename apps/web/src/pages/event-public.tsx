@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { get, useMe } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Failure, Loading } from '../ui/parts';
+import { BlokSahne } from '../ui/sahne';
 import { EventTrack } from '../ui/track';
 import { Tile } from './gallery';
 import { Games, Results } from './game';
@@ -37,7 +38,7 @@ export function EventPublic() {
   return (
     <article className="event" style={themeVars(e)}>
       {e.status === 'draft' && <p className="preview">Bu bir ön izleme. Etkinlik yayınlanana kadar yalnızca organizatörler görür.</p>}
-      <header className="lead"><div className="lead-in">{e.theme.logoUrl && <img className="lead-logo" src={e.theme.logoUrl} alt="" />}<h1>{e.name} {e.year}</h1><p className="lead-text">{e.tagline}</p><EventTrack event={e} />{e.status === 'published' && eventPhase(e) === 'application' && <Link className="btn btn-event" to={`/etkinlik/${e.slug}/basvuru`}>Başvur</Link>}</div></header>
+      <header className="lead"><div className="lead-in">{e.theme.logoUrl && <img className="lead-logo" src={e.theme.logoUrl} alt="" />}<h1>{e.name} {e.year}</h1><p className="lead-text">{e.tagline}</p><EventTrack event={e} />{e.status === 'published' && eventPhase(e) === 'application' && <Link className="btn btn-event" to={`/etkinlik/${e.slug}/basvuru`}>Başvur</Link>}</div><BlokSahne bolum={e.status === 'archived' ? 'sertifika' : eventPhase(e) === 'jam' ? 'sayac' : eventPhase(e) === 'judging' ? 'juri' : 'etkinlik'} /></header>
       <div className="event-body">
         {e.record.announcements.length > 0 && <Block title="Duyurular">{e.record.announcements.map((a) => <article key={a.id} className="news"><h3>{a.title}</h3><small>{formatDateTime(a.publishedAt)}</small><Paragraphs text={a.body} /></article>)}</Block>}
         {e.record.stats.length > 0 && <Block title="Sayılarla"><dl className="stats">{e.record.stats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl></Block>}
