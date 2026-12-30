@@ -43,6 +43,8 @@ export function Konsol({ lead }: { lead?: EventSummary }) {
   }, [game.mode]);
   /** Sona iner; konsol yerine oturunca odağı Başla tuşuna verir. */
   const jump = () => { const el = root.current!; scrollTo({ top: el.offsetTop + el.offsetHeight - innerHeight, behavior: 'smooth' }); let left = 80; const wait = setInterval(() => { const pad = pads.current.get('basla'); if (pad && !pad.classList.contains('off')) pad.focus({ preventScroll: true }); if (!pad || !left-- || document.activeElement === pad) clearInterval(wait); }, 120); };
+  /** İlk adıma iner. Düz sayfada adımlar hemen alttadır; hareket istemeyene kayma gösterilmez. */
+  const down = () => { const el = root.current!, stage = el.firstElementChild as HTMLElement; scrollTo({ top: el.offsetTop + (flat ? stage.offsetHeight : (el.offsetHeight - innerHeight) * 0.18), behavior: quiet() ? 'auto' : 'smooth' }); };
   const steps = CHAPTERS.map((c) => <div key={c.title} className={c.ic ? 'part part-in' : 'part'} data-part data-from={c.from} data-to={c.to}><h2>{c.title}</h2><p>{c.text}</p></div>);
   return (
     <section ref={root} className={flat ? 'konsol konsol-flat' : 'konsol'} aria-label="Tanıtım">
@@ -56,8 +58,8 @@ export function Konsol({ lead }: { lead?: EventSummary }) {
         {!flat && <>
           <ul className="tags" aria-hidden="true">{TAGS.map((t) => <li key={t.id} className={`lead-to off${t.at ? ` lead-to-${t.at}` : ''}`} ref={(node) => { if (node) tags.current.set(t.id, node); else tags.current.delete(t.id); }}><span><b>{t.part}</b> {t.use}</span></li>)}</ul>
           <div className="pads" role="group" aria-label="Oyun tuşları">{PADS.map(([k, name]) => <button key={k} type="button" className="pad off" aria-label={k === 'basla' ? START[game.mode] : name} ref={(node) => { if (node) pads.current.set(k, node); else pads.current.delete(k); }} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); blok.current?.press(k); }} onPointerUp={() => blok.current?.release(k)} onPointerCancel={() => blok.current?.release(k)} onContextMenu={(e) => e.preventDefault()} onClick={(e) => { if (e.detail === 0) { blok.current?.press(k); setTimeout(() => blok.current?.release(k), 90); } }} />)}</div>
-          <button type="button" className="ride" data-part data-from="0" data-to="0.04" onClick={() => scrollBy({ top: innerHeight * 0.9, behavior: 'smooth' })}><span>Aşağı kaydır</span><svg viewBox="0 0 7 4" aria-hidden="true" focusable="false"><path d="M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z" /></svg></button>
         </>}
+        <button type="button" className="ride" data-part data-from="0" data-to="0.04" onClick={down}><span>Aşağı kaydır</span><svg viewBox="0 0 7 4" aria-hidden="true" focusable="false"><path d="M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z" /></svg></button>
       </div>
       {flat && <div className="trail">{steps}</div>}
     </section>
