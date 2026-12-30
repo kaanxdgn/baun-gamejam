@@ -42,6 +42,8 @@ Durdurmak için iki pencerede de Ctrl+C. Sonraki günlerde yalnızca Docker Desk
 
 Baştan başlamak için `npm run db:reset`. Bu bilgisayardaki bütün verileri siler, tabloları ve örnek veriyi yeniden kurar.
 
+Yalnızca örnek oyunları, kapakları ve galeri resimlerini yenilemek için `npm run ornekler`. Hesaplara ve kendi eklediklerine dokunmaz, istediğin kadar çalıştırabilirsin.
+
 ### Docker olmadan
 
 PostgreSQL 16 kuruluysa 3. adımın yerine kullanıcıyı ve iki veritabanını oluştur:

@@ -16,6 +16,7 @@
     "start:prod": "node dist/src/start.js",
     "backup": "node dist/src/tools/backup.js",
     "restore": "node dist/src/tools/restore.js", "eposta": "node dist/src/tools/mail-setup.js",
+    "ornekler": "node dist/src/tools/ornekler.js",
     "perf": "tsc -p . && node dist/test/perf.js && node dist/src/tools/perf-report.js",
     "docs:api": "node dist/src/tools/api-docs.js",
     "docs:tests": "node dist/src/tools/test-report.js"
