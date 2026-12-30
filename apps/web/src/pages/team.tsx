@@ -18,7 +18,7 @@ export function Team() {
   const base = `/events/${eventId}/teams/${teamId}`;
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ['team', teamId], queryFn: () => get<TeamSpace>(base), refetchInterval: (x) => (x.state.data?.submissions.some((s) => s.html5 === 'pending') ? 3000 : 30_000) });
-  const now = useServerClock();
+  const now = useServerClock(q.data?.serverNow, q.dataUpdatedAt);
   if (q.isPending) return <Loading />;
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
   const t = q.data, tab = params.get('bolum') ?? 'takim';
@@ -49,7 +49,7 @@ function Duty({ url, name, duty, reload }: { url: string; name: string; duty: st
 }
 function TeamForm({ t, base, onDone }: { t: TeamSpace; base: string; onDone: () => Promise<void> }) {
   const f = useForm({ name: t.name, profile: t.profile, repoUrl: t.repoUrl ?? '' }, teamSchema, async (d) => { await api('PATCH', base, d); toast('Takım kaydedildi'); await onDone(); });
-  return <form className="panel" onSubmit={f.submit} noValidate><Field label="Takım adı" {...f.field('name')} /><TextArea label="Takım tanıtımı" rows={3} {...f.field('profile')} /><Field label="GitHub deposu" type="url" placeholder="https://github.com/…" {...f.field('repoUrl')} /><ImageInput label="Logo" url={`${base}/logo`} onDone={() => queryClient.invalidateQueries({ queryKey: ['team', t.id] })} /><FormError>{f.failure}</FormError><div className="row"><button className="btn btn-main" disabled={f.busy}>Takımı kaydet</button><button type="button" className="btn" onClick={onDone}>Kapat</button></div></form>;
+  return <form className="panel" onSubmit={f.submit} noValidate><Field label="Takım adı" {...f.field('name')} /><TextArea label="Takım tanıtımı" rows={3} {...f.field('profile')} /><Field label="GitHub deposu" type="url" placeholder="https://github.com/…" disabled={!!t.deadline && Date.parse(t.deadline) <= Date.parse(t.serverNow)} {...f.field('repoUrl')} /><ImageInput label="Logo" url={`${base}/logo`} onDone={() => queryClient.invalidateQueries({ queryKey: ['team', t.id] })} /><FormError>{f.failure}</FormError><div className="row"><button className="btn btn-main" disabled={f.busy}>Takımı kaydet</button><button type="button" className="btn" onClick={onDone}>Kapat</button></div></form>;
 }
 function ImageInput({ label, url, onDone }: { label: string; url: string; onDone: () => unknown }) {
   const [state, setState] = useState({ busy: false, error: '' });
@@ -77,7 +77,7 @@ function Game(p: P) {
   const { t, base, reload } = p;
   const can = t.isMember && t.open;
   return <>
-    {!t.open && <p className="banner">{t.deadline && Date.parse(t.deadline) <= Date.now() ? `Teslim süresi ${formatDateTime(t.deadline)} tarihinde doldu. Bilgiler ve sürümler değiştirilemez.` : 'Oyun bilgileri ve teslim, yarışma başlayınca açılır.'}</p>}
+    {!t.open && <p className="banner">{t.deadline && Date.parse(t.deadline) <= Date.parse(t.serverNow) ? `Teslim süresi ${formatDateTime(t.deadline)} tarihinde doldu. Bilgiler ve sürümler değiştirilemez.` : 'Oyun bilgileri ve teslim, yarışma başlayınca açılır.'}</p>}
     {can ? <GameForm key={t.game?.id ?? 'yeni'} game={t.game} base={base} reload={reload} /> : t.game && <><h2>{t.game.name}</h2><p className="pre">{t.game.description}</p></>}
     {t.game && <section><h2>Görseller</h2><div className="shots">{t.game.coverUrl && <figure><img src={t.game.coverUrl} alt="Kapak görseli" /><figcaption>Kapak</figcaption></figure>}{t.game.screenshots.map((s, i) => <figure key={s.id}><img src={s.url} alt={`${i + 1}. ekran görüntüsü`} />{can && <button className="btn" onClick={async () => { try { await api('DELETE', `${base}/game/screenshots/${s.id}`); await reload(); } catch (e) { toast(errorText(e), true); } }}>Sil</button>}</figure>)}</div>{can && <div className="grid"><ImageInput label="Kapak görseli" url={`${base}/game/cover`} onDone={reload} /><ImageInput label="Ekran görüntüsü ekle" url={`${base}/game/screenshots`} onDone={reload} /></div>}</section>}
     {can && t.game && <SubmitForm base={base} reload={reload} />}

@@ -9,10 +9,10 @@ import { Confirm, Empty, Failure, Loading, toast } from '../ui/parts';
 import { useEventRoles } from './camp';
 
 /** Geri sayım sunucu saatine göredir; bilgisayarın saati yanlış olsa da doğru gösterir. */
-export function useServerClock(serverNow?: string) {
+export function useServerClock(serverNow?: string, receivedAt?: number) {
   const [skew, setSkew] = useState(0);
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { if (serverNow) setSkew(Date.parse(serverNow) - Date.now()); }, [serverNow]);
+  useEffect(() => { if (serverNow && receivedAt) setSkew(Date.parse(serverNow) - receivedAt); }, [serverNow, receivedAt]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return now + skew;
 }
@@ -25,7 +25,7 @@ export function JamTab({ id }: { id: string }) {
   const { has } = useEventRoles();
   const q = useQuery({ queryKey: ['jam', id], queryFn: () => get<JamInfo>(`/events/${id}/jam`), refetchInterval: 60_000 });
   const teams = useQuery({ queryKey: ['teams', id], queryFn: () => get<TeamSummary[]>(`/events/${id}/teams`) });
-  const now = useServerClock(q.data?.serverNow);
+  const now = useServerClock(q.data?.serverNow, q.dataUpdatedAt);
   const [leaving, setLeaving] = useState(false);
   const revealAt = q.data?.revealAt;
   const waiting = !!revealAt && !q.data?.theme && Date.parse(revealAt) <= now;
