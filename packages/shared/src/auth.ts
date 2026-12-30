@@ -25,6 +25,8 @@ export const userListQuery = pageQuery.extend({
   sort: z.enum(['created_at', 'full_name', 'email']).default('created_at'),
   dir: z.enum(['asc', 'desc']).default('desc'),
 });
+/** problem: gönderilemeyenler ve en az bir kez başarısız olup yeniden denenecekler. */
+export const emailListQuery = pageQuery.extend({ filter: z.enum(['all', 'problem']).default('all') });
 export const assignRoleSchema = z.object({ email, role: z.enum(ASSIGNABLE_ROLES) });
 const months = z.coerce.number('Ay sayısı yaz').int().min(1, 'En az 1 ay').max(120, 'En fazla 120 ay');
 export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Şifreni yaz').max(128) });
@@ -44,4 +46,6 @@ export interface Me {
 export interface SessionInfo { id: string; ip: string | null; userAgent: string | null; createdAt: string; lastSeenAt: string; current: boolean }
 export interface UserRow { id: string; email: string; fullName: string; status: 'pending' | 'active' | 'disabled'; isSystemAdmin: boolean; roleCount: number; createdAt: string }
 export interface AuditRow { id: string; action: string; actorName: string | null; eventName: string | null; entityType: string | null; entityId: string | null; detail: Record<string, unknown>; ip: string | null; createdAt: string }
-export interface EmailRow { id: string; toEmail: string; templateKey: string; status: 'queued' | 'sending' | 'sent' | 'failed'; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null }
+export interface EmailRow { id: string; toEmail: string; templateKey: string; status: 'queued' | 'sending' | 'sent' | 'failed'; attempts: number; lastError: string | null; nextAttemptAt: string | null; createdAt: string; sentAt: string | null }
+/** Yalnızca geliştirme ortamında dolu: file = dosyaya yazılıyor, off = gönderim kapalı. */
+export interface MailHint { devMail?: 'file' | 'off' }

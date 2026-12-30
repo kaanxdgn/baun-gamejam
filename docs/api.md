@@ -49,7 +49,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `POST /api/admin/departments` | Bölüm ekle | Sistem yöneticisi | name: metin (≤150); facultyId: kimlik |
 | `PATCH /api/admin/faculties/:facultyId` | Fakülteyi listeye al veya çıkar | Sistem yöneticisi | isActive: evet/hayır |
 | `PATCH /api/admin/departments/:departmentId` | Bölümü listeye al veya çıkar | Sistem yöneticisi | isActive: evet/hayır |
-| `GET /api/admin/emails` | E-posta kuyruğu | Sistem yöneticisi | Sorgu: page: tam sayı; pageSize: tam sayı |
+| `GET /api/admin/emails` | E-posta kuyruğu | Sistem yöneticisi | Sorgu: page: tam sayı; pageSize: tam sayı; filter: `all` / `problem` |
 | `POST /api/admin/emails/:emailId/retry` | E-postayı yeniden dene | Sistem yöneticisi |  |
 
 ## Etkinlikler
@@ -82,7 +82,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `PUT /api/events/:eventId/application-fields` | Form alanlarını kaydet | Organizatör | fields: nesne listesi |
 | `GET /api/events/:eventId/criteria/:scope` | Değerlendirme kriterleri | Organizatör |  |
 | `PUT /api/events/:eventId/criteria/:scope` | Kriterleri kaydet (ağırlık toplamı 100) | Organizatör | criteria: nesne listesi |
-| `GET /api/events/:eventId/emails` | Etkinliğin e-posta kuyruğu | Organizatör | Sorgu: page: tam sayı; pageSize: tam sayı |
+| `GET /api/events/:eventId/emails` | Etkinliğin e-posta kuyruğu | Organizatör | Sorgu: page: tam sayı; pageSize: tam sayı; filter: `all` / `problem` |
 | `POST /api/events/:eventId/emails/:emailId/retry` | E-postayı yeniden dene | Organizatör |  |
 
 ## Aday işlemleri

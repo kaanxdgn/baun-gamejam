@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode, Ip, Param, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { criteriaSchema, type EventSettings, eventSettingsSchema, faqsSchema, fieldsSchema, IMAGE_SLOTS, type ImageSlot, pageQuery, type ThemeInput, themeSchema } from '@gj/shared';
+import { criteriaSchema, emailListQuery, type EventSettings, eventSettingsSchema, faqsSchema, fieldsSchema, IMAGE_SLOTS, type ImageSlot, type ThemeInput, themeSchema } from '@gj/shared';
 import { z } from 'zod';
 import { AdminService } from '../admin/admin.service';
 import { type Auth, EventRoles } from '../common/access';
@@ -39,7 +39,7 @@ export class EventConfigController {
   @EventRoles('organizer') @Put('criteria/:scope') @HttpCode(204)
   saveCriteria(@CurrentAuth() a: Auth, @IdParam('eventId') id: string, @Scope() scope: 'application' | 'jury', @ZBody(criteriaSchema) b: z.infer<typeof criteriaSchema>, @Ip() ip: string) { return this.config.saveCriteria(a, id, scope, b, ip); }
   @EventRoles('organizer') @Get('emails')
-  emails(@IdParam('eventId') id: string, @ZQuery(pageQuery) q: z.infer<typeof pageQuery>) { return this.admin.listEmails(q, id); }
+  emails(@IdParam('eventId') id: string, @ZQuery(emailListQuery) q: z.infer<typeof emailListQuery>) { return this.admin.listEmails(q, id); }
   @EventRoles('organizer') @Post('emails/:emailId/retry') @HttpCode(204)
   retryEmail(@CurrentAuth() a: Auth, @IdParam('eventId') id: string, @IdParam('emailId') emailId: string, @Ip() ip: string) { return this.admin.retryEmail(a, emailId, ip, id); }
 }
