@@ -69,7 +69,7 @@ export class TeamsService {
   async creativeProgress(eventId: string): Promise<CreativeProgress> {
     const { creative } = await eventSettings(this.db, eventId);
     const keys = creative.inputs.map((i) => i.key);
-    const [people, counts] = await Promise.all([participants(this.db, eventId), keys.length ? this.db.selectFrom('creative_inputs').select(['user_id', (eb) => eb.fn.countAll<string>().as('n')]).where('event_id', '=', eventId).where('kind', 'in', keys).groupBy('user_id').execute() : []]);
+    const [people, counts] = await Promise.all([participants(this.db, eventId), keys.length ? this.db.selectFrom('creative_inputs').select(['user_id', (eb) => eb.fn.countAll<string>().as('n')]).where('event_id', '=', eventId).where((eb) => eb.or(creative.inputs.map((i) => eb.and([eb('kind', '=', i.key), eb('position', '<=', i.count)])))).groupBy('user_id').execute() : []]);
     return { required: creative.inputs.reduce((s, i) => s + i.count, 0), people: people.map((p) => ({ userId: p.userId, fullName: p.fullName, filled: Number(counts.find((c) => c.user_id === p.userId)?.n ?? 0) })) };
   }
   async teamCreative(eventId: string, teamId: string) {
@@ -127,8 +127,17 @@ export class TeamsService {
     ])).limit(1).executeTakeFirst();
     if (work) throw conflict('teams_working', 'Takımlar çalışmaya başladığı için yeniden oluşturulamaz. Tek tek değişiklik yapabilirsin.');
     const exists = await trx.selectFrom('teams').select('id').where('event_id', '=', eventId).limit(1).executeTakeFirst();
+    await this.assertUnlinked(trx, eventId);
     if (exists && e.jam_starts_at && e.jam_starts_at.getTime() <= Date.now()) throw conflict('jam_started', 'Yarışma başladıktan sonra takımlar yeniden oluşturulamaz.');
     return !!exists;
+  }
+  /** Takıma bağlı kayıtlar takımla birlikte silinmez; organizatöre neyin engel olduğu söylenir. */
+  private async assertUnlinked(trx: Trx, eventId: string, teamId?: string) {
+    const teams = () => trx.selectFrom('teams').select('id').where('event_id', '=', eventId).$if(!!teamId, (q) => q.where('id', '=', teamId!));
+    const links = [['deadline_extensions', 'özel süre'], ['workspaces', 'çalışma alanı'], ['equipment_allocations', 'ekipman kaydı'], ['media_tags', 'paylaşım etiketi']] as const;
+    for (const [table, label] of links) {
+      if (await trx.selectFrom(table).select('team_id').where('team_id', 'in', teams()).limit(1).executeTakeFirst()) throw conflict('teams_in_use', `${teamId ? 'Takıma' : 'Takımlardan birine'} bağlı ${label} olduğu için ${teamId ? 'takım silinemez' : 'takımlar yeniden oluşturulamaz. Kişileri tek tek taşıyabilirsin'}.`);
+    }
   }
 
   async apply(auth: Auth, eventId: string, generationId: string, reason: string | null | undefined, ip: string) {
@@ -138,6 +147,8 @@ export class TeamsService {
       if (!g) throw notFound('Takım önerisi bulunamadı.');
       if (g.applied_at) throw conflict('already_applied', 'Bu öneri zaten uygulandı.');
       const replacing = await this.assertReplaceable(trx, eventId);
+      const rules = (await eventSettings(trx, eventId)).teams, made = g.rules as unknown as TeamSettings;
+      if (rules.count !== made.count || rules.programmers !== made.programmers || rules.designers !== made.designers) throw conflict('stale', 'Öneriden sonra takım kuralları değişti. Yeni bir öneri oluştur.');
       if (replacing && (reason?.length ?? 0) < 5) throw invalid({ reason: 'Var olan takımların yerine geçecek, gerekçe yaz' });
       // Öneriden sonra biri ayrıldı veya katıldıysa liste artık geçerli değildir.
       const now = (await this.eligible(trx, eventId)).map((p) => `${p.userId}:${p.category}`).sort();
@@ -194,6 +205,7 @@ export class TeamsService {
       const t = await trx.selectFrom('teams').select('name').where('id', '=', teamId).where('event_id', '=', eventId).executeTakeFirst();
       if (!t) throw notFound('Takım bulunamadı.');
       if (await trx.selectFrom('team_members').select('id').where('team_id', '=', teamId).limit(1).executeTakeFirst() || await trx.selectFrom('games').select('id').where('team_id', '=', teamId).executeTakeFirst()) throw conflict('not_empty', 'Yalnızca hiç üyesi olmamış takım silinebilir.');
+      await this.assertUnlinked(trx, eventId, teamId);
       await trx.deleteFrom('teams').where('id', '=', teamId).execute();
       await audit(trx, { actorId: auth.userId, action: 'teams.removed', eventId, entityType: 'team', entityId: teamId, detail: { name: t.name }, ip });
     });

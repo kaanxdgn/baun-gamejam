@@ -9,7 +9,7 @@ import { DATABASE, type Database, type Queryable, type Trx } from '../db/databas
 import { FilesService, type Upload } from '../files/files.service';
 import { enqueueEmail } from '../mail/outbox';
 import { formatTr, isOrganizer, lockActiveEvent } from '../training/access';
-import { deadlineOf, findTeam, lockTeamAsMember } from './access';
+import { deadlineOf, findTeam, lockTeamAsMember, requireExtendable } from './access';
 
 const invalid = (fields: Record<string, string>) => badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', fields);
 
@@ -61,7 +61,7 @@ export class JamService {
       if (next.getTime() <= old.getTime()) throw invalid({ newDeadline: 'Yeni süre, şimdiki son tarihten sonra olmalı' });
       if (next.getTime() <= Date.now()) throw invalid({ newDeadline: 'Yeni süre gelecekte olmalı' });
       if (e.results_at && next.getTime() > e.results_at.getTime()) throw invalid({ newDeadline: 'Yeni süre sonuç tarihini geçemez. Önce sonuç tarihini ertele' });
-      if (await trx.selectFrom('jury_evaluations').select('id').where('event_id', '=', eventId).limit(1).executeTakeFirst()) throw conflict('jury_started', 'Jüri değerlendirmeye başladığı için süre uzatılamaz.');
+      await requireExtendable(trx, eventId, x.teamId);
       if (!x.teamId) await trx.updateTable('events').set({ jam_ends_at: next, version: e.version + 1 }).where('id', '=', eventId).execute();
       const { id } = await trx.insertInto('deadline_extensions').values({ event_id: eventId, team_id: x.teamId, old_deadline: old, new_deadline: next, reason: x.reason, created_by: auth.userId }).returning('id').executeTakeFirstOrThrow();
       const people = await trx.selectFrom('team_members as m').innerJoin('users as u', 'u.id', 'm.user_id').select(['u.id', 'u.email']).where('m.event_id', '=', eventId).where('m.left_at', 'is', null).$if(!!x.teamId, (q) => q.where('m.team_id', '=', x.teamId!)).execute();
@@ -78,6 +78,9 @@ export class JamService {
     await this.asMember(auth, eventId, teamId, async (trx) => {
       const clash = await trx.selectFrom('teams').select('id').where('event_id', '=', eventId).where('id', '<>', teamId).where(sql<string>`lower(name)`, '=', sql<string>`lower(${v.name})`).executeTakeFirst();
       if (clash) throw invalid({ name: 'Bu adda bir takım var' });
+      const { repo_url } = await trx.selectFrom('teams').select('repo_url').where('id', '=', teamId).executeTakeFirstOrThrow();
+      // Depo bağlantısını jüri de görür; süre dolduktan sonra başka bir koda çevrilemez.
+      if (repo_url !== v.repoUrl && ((await deadlineOf(trx, teamId))?.getTime() ?? Infinity) <= Date.now()) throw conflict('deadline_passed', 'Teslim süresi doldu, depo bağlantısı artık değiştirilemez.');
       await trx.updateTable('teams').set({ name: v.name, profile: v.profile, repo_url: v.repoUrl }).where('id', '=', teamId).execute();
       await audit(trx, { actorId: auth.userId, action: 'team.updated', eventId, entityType: 'team', entityId: teamId, detail: { name: v.name }, ip });
     });
