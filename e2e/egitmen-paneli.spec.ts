@@ -16,12 +16,12 @@ test('başvurusu olan kişi eğitmen yapılınca yeniden girişte eğitmen panel
   await login(org, 'yonetici');
   await org.getByRole('link', { name: /Güz Oyun Kampı/ }).first().click();
   await org.getByRole('button', { name: 'Görevliler', exact: true }).click();
-  await org.getByLabel('Kişinin e-postası').fill('kampci2@ogrenci.example.com');
+  await org.getByLabel('Kişinin e-postası').fill('kampci9@ogrenci.example.com');
   await org.getByLabel('Görev', { exact: true }).selectOption({ label: 'Eğitmen' });
   await org.getByRole('button', { name: 'Görev ver' }).click();
   await expect(org.getByText('Şimdi Eğitimler bölümünden')).toBeVisible();
   await orgCtx.close();
-  await login(page, 'kampci2@ogrenci');
+  await login(page, 'kampci9@ogrenci');
   await page.goto('/panel');
   await expect(page.getByRole('heading', { name: 'Eğitmen panelin' })).toBeVisible();
   await expect(page.getByText('henüz bir eğitime atanmadın')).toBeVisible();

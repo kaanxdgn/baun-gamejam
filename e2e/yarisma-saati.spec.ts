@@ -14,6 +14,7 @@ async function call(page: Page, method: string, path: string, data?: unknown) {
 const seconds = async (page: Page) => { const [h, m, s] = (await page.getByRole('timer').innerText()).split(':').map(Number); return h * 3600 + m * 60 + s; };
 
 test('bilgisayar saati yanlış olsa da takım sayacı doğrudur; Index.html adlı oyun tarayıcıda açılır', async ({ page, browser }) => {
+  test.slow(); // yükleme ve oyunun açılması yavaş makinede uzar
   await login(page, 'organizator2');
   const list: { id: string; name: string }[] = await call(page, 'GET', '/events');
   const { id } = list.find((e) => /Güz Oyun Kampı/.test(e.name))!;
@@ -47,10 +48,10 @@ test('bilgisayar saati yanlış olsa da takım sayacı doğrudur; Index.html adl
   await kid.getByLabel('Oyun dosyası').setInputFiles({ name: 'oyun.zip', mimeType: 'application/zip', buffer: sampleZip([{ name: 'Build/Index.html', data: game }, { name: 'Build/kod.js', data: "const p = document.getElementById('p'); p.textContent = 'Hazır'; addEventListener('keydown', (e) => { p.textContent = 'Basılan: ' + e.key; });" }]) });
   await kid.getByLabel(/Tarayıcıda oynanabilir/).check();
   await kid.getByRole('button', { name: 'Sürümü teslim et' }).click();
-  await expect(kid.getByText(/sürüm \(jüriye gidecek\)/)).toBeVisible();
-  await expect(async () => { await kid.clock.runFor(3000); await kid.getByRole('button', { name: 'Tarayıcıda oyna' }).click({ timeout: 500 }); }).toPass({ timeout: 15_000 });
+  await expect(kid.getByText(/sürüm \(jüriye gidecek\)/)).toBeVisible({ timeout: 20_000 });
+  await expect(async () => { await kid.clock.runFor(3000); await kid.getByRole('button', { name: 'Tarayıcıda oyna' }).click({ timeout: 500 }); }).toPass({ timeout: 30_000 });
   const frame = kid.frameLocator('iframe');
-  await expect(frame.getByText('Hazır')).toBeVisible();
+  await expect(frame.getByText('Hazır')).toBeVisible({ timeout: 20_000 });
   await frame.getByText('Hazır').click();
   await kid.keyboard.press('ArrowLeft');
   await expect(frame.getByText('Basılan: ArrowLeft')).toBeVisible();
