@@ -107,7 +107,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `GET /api/events/:eventId/applications/:applicationId/transcript` | Transkripti indir (denetim kaydına yazılır) | Organizatör |  |
 | `GET /api/events/:eventId/applications/:applicationId/github` | GitHub profil özeti | Organizatör |  |
 | `PUT /api/events/:eventId/applications/:applicationId/review` | Puan ve özel not ver | Organizatör | scores: nesne; privateNote: metin (≤3000) |
-| `PUT /api/events/:eventId/applications/:applicationId/verification` | Öğrenci durumunu onayla | Organizatör | verified: evet/hayır |
+| `PUT /api/events/:eventId/applications/:applicationId/verification` | Öğrenci durumunu onayla | Organizatör | verified: evet/hayır; version: tam sayı |
 | `POST /api/events/:eventId/applications/:applicationId/decision` | Gerekçeli manuel karar | Organizatör | status: `accepted` / `waitlisted` / `rejected`; reason: metin (≤500) |
 | `GET /api/events/:eventId/selection` | Seçim ön izlemesi | Organizatör |  |
 | `POST /api/events/:eventId/selection` | Seçimi uygula | Organizatör | token: metin (≤64) |

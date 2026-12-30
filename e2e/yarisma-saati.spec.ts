@@ -20,7 +20,7 @@ test('bilgisayar saati yanlış olsa da takım sayacı doğrudur; Index.html adl
   const event = await call(page, 'GET', `/events/${id}`);
   if (!(await call(page, 'GET', `/events/${id}/teams`)).length) await call(page, 'POST', `/events/${id}/teams-apply`, { generationId: (await call(page, 'POST', `/events/${id}/teams-generate`)).id, reason: '' });
   const end = Date.now() + 3 * H;
-  await call(page, 'PATCH', `/events/${id}`, { ...event, trainingStartsAt: event.trainingStartsAt < iso(-3) ? event.trainingStartsAt : iso(-3), trainingEndsAt: iso(-2), jamStartsAt: iso(-1), jamEndsAt: new Date(end).toISOString() });
+  await call(page, 'PATCH', `/events/${id}`, { ...event, applicationStartsAt: iso(-96), applicationEndsAt: iso(-72), confirmationDeadline: iso(-60), trainingStartsAt: iso(-48), trainingEndsAt: iso(-2), jamStartsAt: iso(-1), jamEndsAt: new Date(end).toISOString() });
 
   const ctx = await browser.newContext(), kid = await ctx.newPage();
   // Bilgisayarın saati iki saat ileri.

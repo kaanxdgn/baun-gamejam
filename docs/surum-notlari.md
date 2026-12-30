@@ -1,5 +1,21 @@
 # Sürüm notları
 
+## 1.3.0 (30 Aralık 2026)
+
+Projenin her bölümü baştan denendi, bulunan hatalar testleriyle birlikte düzeltildi.
+
+- E-posta: eski sunucu açık kalınca açıklama ve çözüm komutu, "Yeniden gönder", gönderilemeyenler süzgeci ve Türkçe hata nedenleri
+- Yetki ve güvenlik: iki yöneticinin birbirini kapatması, kendi başvurusunu onaylama, sınırsız şifre denemesi, betikli PDF ve sahte ZIP engellendi
+- Para ve hakediş: "1.250" yazılan tutar doğru okunuyor, boş süre sıfır sayılmıyor
+- Başvuru, takım ve jüri: öğrenci onayı ve yedek çağırma kuralları, teslim süresi sınırları, eşitlik ve ödül hesabı
+- Yedek: çalışan sitede alınan yedek geri yüklenebiliyor; betikler hata olunca siteyi kapalı bırakmıyor
+- Hız: seçim sıralaması, toplu teslim ve fotoğraf yükleme
+- Görünüm: ara ekranlara bölüme özel renkler ve hareketli blok sahneleri, telefonda ekran düzeltmeleri
+- Örnek veri: sekiz ayrı oynanabilir oyun, yeni kapaklar ve galeri. Var olan kurulumda `npm run ornekler` ile yenilenir
+- Belge: savunma hazırlığı notları
+
+Yükseltme: `npm install`, `npm run ornekler`. Veritabanı şeması değişmedi.
+
 ## 1.2.0 (29 Aralık 2026)
 
 - VPS'te yayın: tek komutla kurulum (Docker, PostgreSQL, otomatik HTTPS, güvenlik duvarı), yedek alıp gerekirse eski sürüme dönen güncelleme, her gece yedek, yedekten dönme
