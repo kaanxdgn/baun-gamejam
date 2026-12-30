@@ -53,5 +53,10 @@
 
 /* Etkinlik sayfaları kendi temasını kullanır: bütün bloklar yöneticinin seçtiği renklerden türer. */
 .event .sahne { --blok: var(--e-primary); } .lead .sahne { background-color: transparent; border-color: var(--e-accent); }
-.event :is(.blok-y, .blok-g, .blok-o) { fill: var(--e-accent); } .event :is(.blok-r, .blok-p) { fill: color-mix(in srgb, var(--e-accent) 55%, var(--e-primary)); } .event :is(.blok-b, .blok-k) { fill: color-mix(in srgb, var(--e-accent) 45%, #fff); } .event .blok-c { fill: color-mix(in srgb, var(--e-primary) 60%, #fff); } .event .blok-n { fill: color-mix(in srgb, var(--e-primary) 45%, #000); }
+.event :is(.blok-y, .blok-g, .blok-o) { fill: var(--e-accent); } .event :is(.blok-r, .blok-p) { fill: color-mix(in srgb, var(--e-primary) 82%, #fff); } .event :is(.blok-b, .blok-k) { fill: color-mix(in srgb, var(--e-accent) 45%, #fff); } .event .blok-c { fill: color-mix(in srgb, var(--e-primary) 60%, #fff); } .event .blok-n { fill: color-mix(in srgb, var(--e-primary) 45%, #000); }
+/* Etkinliğin zemini: ana rengin koyudan açığa geçişi, vurgu rengi bloklardadır; iki renk karışınca grileşir. Yazı, kenarı bloklu yaprağın üstünde durur; organizatörün arka plan resmi varsa geçişin önündedir. */
+.event:has(> .zemin) { background: var(--e-bg) center / cover fixed, linear-gradient(160deg, color-mix(in srgb, var(--e-primary) 62%, var(--e-surface)), color-mix(in srgb, var(--e-primary) 26%, var(--e-surface))) fixed; }
+.event > .zemin ~ .event-body { width: calc(100% - 2rem); margin-block: 2rem 4.5rem; background: color-mix(in srgb, var(--e-surface) 96%, transparent); box-shadow: 0 -0.5rem var(--e-primary), 0 0.5rem var(--e-primary), -0.5rem 0 var(--e-primary), 0.5rem 0 var(--e-primary); }
+.event > .zemin .inen { opacity: 1; }
+@media (min-width: 48rem) { .event > .zemin ~ .event-body { width: calc(100% - clamp(6rem, 18vw, 18rem)); margin-block: 3rem 7rem; } }
 @media print { .sahne, .zemin { display: none; } }
