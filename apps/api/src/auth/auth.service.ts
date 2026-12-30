@@ -11,6 +11,8 @@ import { enqueueEmail } from '../mail/outbox';
 import { clearLoginAttempts, consumeLoginAttempt, unlockLogin } from './login-throttle';
 import { IDLE_MS, SessionService } from './session.service';
 
+const ACCOUNT_MAILS = ['password_reset', 'account_exists', 'account_activation'];
+
 @Injectable()
 export class AuthService {
   /** Hesap yokken de şifre özeti hesaplanır; yanıt süresi hesabın varlığını ele vermez. */
@@ -39,14 +41,19 @@ export class AuthService {
   }
 
   private async enqueueRecovery(trx: Parameters<typeof enqueueEmail>[0], email: string, template: 'password_reset' | 'account_exists') {
-    const user = await trx.selectFrom('users').select(['id', 'status']).where('email', '=', email).executeTakeFirst();
+    // Kilit, aynı anda gelen isteklerin dakika sınırını birlikte geçmesini önler.
+    const user = await trx.selectFrom('users').select(['id', 'status']).where('email', '=', email).forUpdate().executeTakeFirst();
     if (!user || user.status === 'disabled') return;
     // Aynı kişiye dakikada en fazla bir e-posta: başkasının kutusunu doldurmayı önler.
     const recent = await trx.selectFrom('email_outbox').select('id').where('user_id', '=', user.id)
-      .where('template_key', 'in', ['password_reset', 'account_exists', 'account_activation'])
+      .where('template_key', 'in', ACCOUNT_MAILS)
       .where('created_at', '>', new Date(Date.now() - 60_000)).executeTakeFirst();
     if (recent) return;
-    await enqueueEmail(trx, { to: email, userId: user.id, template: user.status === 'pending' ? 'account_activation' : template });
+    const key = user.status === 'pending' ? 'account_activation' : template;
+    // Daha önce gönderilemeyip bekleyen e-posta varsa ikincisi eklenmez, o öne alınır; yoksa eskisi sonradan gidip yeni bağlantıyı geçersiz kılardı.
+    const waiting = await trx.updateTable('email_outbox').set({ to_email: email, template_key: key, attempts: 0, next_attempt_at: new Date(), created_at: new Date() })
+      .where('user_id', '=', user.id).where('template_key', 'in', ACCOUNT_MAILS).where('status', '=', 'queued').executeTakeFirst();
+    if (!waiting.numUpdatedRows) await enqueueEmail(trx, { to: email, userId: user.id, template: key });
   }
 
   /** Etkinleştirme ve sıfırlama bağlantısı. Anahtar tek UPDATE ile harcanır; iki istekten yalnızca biri başarılı olur. */

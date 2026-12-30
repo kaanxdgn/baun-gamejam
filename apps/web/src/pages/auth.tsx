@@ -1,8 +1,8 @@
-import { changePasswordSchema, forgotSchema, loginSchema, password, registerSchema } from '@gj/shared';
+import { changePasswordSchema, forgotSchema, loginSchema, type MailHint, password, registerSchema } from '@gj/shared';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
-import { api, reloadMe, useMe } from '../lib/api';
+import { api, errorText, reloadMe, useMe } from '../lib/api';
 import { Field, FormError, useForm } from '../ui/form';
 import { toast } from '../ui/parts';
 
@@ -21,19 +21,37 @@ export function Login() {
       <p><Link to="/sifremi-unuttum">Şifremi unuttum</Link></p><p>Hesabın yok mu? <Link to="/kayit">Hesap aç</Link></p></Card>
   );
 }
-const CheckMail = ({ email }: { email: string }) => <Card title="E-postanı kontrol et"><p><b>{email}</b> adresine bir bağlantı gönderdik. Birkaç dakika içinde gelmezse gereksiz klasörüne bak.</p><p>Adresi yanlış yazdıysan sayfayı yenileyip tekrar dene.</p></Card>;
+/** Yalnızca geliştirme ortamında: sunucu e-postayı gerçekten göndermiyorsa nedeni ve çözümü. */
+const DevMail = ({ devMail }: MailHint) => (devMail ? <p className="banner"><b>Bu sunucu şu anda e-posta göndermiyor.</b> {devMail === 'file' ? <>Gönderim ayarlı olmadığı için e-postalar bu bilgisayardaki <code>apps/api/var/mail</code> klasörüne yazılıyor; bağlantı oradaki en yeni dosyada.</> : <>Gönderim <code>SMTP_URL=kapali</code> ile kapatılmış.</>} Gerçekten göndermek için <code>npm run eposta</code> çalıştır, sonra <code>npm run dev:api</code> penceresini kapatıp yeniden başlat.</p> : null);
+/** Sunucu aynı kişiye dakikada bir e-posta gönderir; düğme de o kadar bekler. Yanıt, hesabın olup olmadığını göstermez. */
+const RESEND_SECONDS = 60;
+function CheckMail({ children, hint, resend, onBack }: { children: ReactNode; hint: MailHint; resend: () => Promise<MailHint | null>; onBack: () => void }) {
+  const [dev, setDev] = useState(hint), [until, setUntil] = useState(() => Date.now() + RESEND_SECONDS * 1000), [now, setNow] = useState(Date.now), [busy, setBusy] = useState(false);
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  useEffect(() => { if (!left) return; const t = setTimeout(() => setNow(Date.now()), 1000); return () => clearTimeout(t); }, [left, now]);
+  const again = async () => {
+    setBusy(true);
+    try { setDev((await resend()) ?? {}); setNow(Date.now()); setUntil(Date.now() + RESEND_SECONDS * 1000); toast('Bağlantı yeniden istendi'); } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
+  };
+  return <Card title="E-postanı kontrol et"><DevMail {...dev} />{children}<p>Birkaç dakika içinde gelmezse gereksiz klasörüne bak. Birden fazla e-posta geldiyse yalnızca en yenisindeki bağlantı çalışır.</p>
+    <div className="row"><button className="btn" onClick={again} disabled={busy || left > 0}>{left > 0 ? `Yeniden gönder (${left} sn)` : 'Yeniden gönder'}</button><button className="btn" onClick={onBack}>Adresi değiştir</button></div></Card>;
+}
+/** Form ve "Yeniden gönder" aynı isteği yapar. */
+function useMailRequest(path: string) {
+  const [sent, setSent] = useState<{ data: { email: string }; hint: MailHint } | null>(null);
+  const request = (data: { email: string }) => api<MailHint | null>('POST', path, data);
+  return { sent, send: async (data: { email: string }) => setSent({ data, hint: (await request(data)) ?? {} }), resend: () => request(sent!.data), back: () => setSent(null) };
+}
 
 export function Register() {
-  const [sent, setSent] = useState('');
-  const f = useForm({ fullName: '', email: '' }, registerSchema, async (d: { email: string }) => { await api('POST', '/auth/register', d); setSent(d.email); });
-  if (sent) return <CheckMail email={sent} />;
+  const m = useMailRequest('/auth/register'), f = useForm({ fullName: '', email: '' }, registerSchema, m.send);
+  if (m.sent) return <CheckMail hint={m.sent.hint} resend={m.resend} onBack={m.back}><p><b>{m.sent.data.email}</b> adresi için bir bağlantı hazırladık. Şifreni o bağlantıdan belirleyeceksin.</p></CheckMail>;
   return <Card title="Hesap aç"><p>Yalnızca Balıkesir Üniversitesi öğrencileri hesap açabilir. Şifreni, e-postana gelen bağlantıdan belirlersin.</p><form onSubmit={f.submit} noValidate><FormError>{f.failure}</FormError>
     <Field label="Ad soyad" autoComplete="name" {...f.field('fullName')} /><Field label="Üniversite e-postası" type="email" autoComplete="email" {...f.field('email')} /><Submit busy={f.busy}>Bağlantı gönder</Submit></form></Card>;
 }
 export function Forgot() {
-  const [sent, setSent] = useState('');
-  const f = useForm({ email: '' }, forgotSchema, async (d: { email: string }) => { await api('POST', '/auth/forgot-password', d); setSent(d.email); });
-  if (sent) return <Card title="E-postanı kontrol et"><p><b>{sent}</b> adresine ait bir hesap varsa şifre yenileme bağlantısı gönderdik. Bağlantı 1 saat geçerli.</p></Card>;
+  const m = useMailRequest('/auth/forgot-password'), f = useForm({ email: '' }, forgotSchema, m.send);
+  if (m.sent) return <CheckMail hint={m.sent.hint} resend={m.resend} onBack={m.back}><p><b>{m.sent.data.email}</b> adresine ait bir hesap varsa şifre yenileme bağlantısı hazırladık. Bağlantı 1 saat geçerli.</p></CheckMail>;
   return <Card title="Şifreni yenile"><form onSubmit={f.submit} noValidate><FormError>{f.failure}</FormError><Field label="E-posta" type="email" autoComplete="username" {...f.field('email')} /><Submit busy={f.busy}>Bağlantı gönder</Submit></form></Card>;
 }
 

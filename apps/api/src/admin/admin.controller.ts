@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, HttpCode, Ip, Patch, Post, Put } from '@nestjs/common';
-import { activeSchema, appSettingsSchema, auditQuery, createUserSchema, departmentSchema, facultySchema, pageQuery, userListQuery, userStatusSchema } from '@gj/shared';
+import { activeSchema, appSettingsSchema, auditQuery, createUserSchema, departmentSchema, emailListQuery, facultySchema, userListQuery, userStatusSchema } from '@gj/shared';
 import type { z } from 'zod';
 import { AdminOnly, type Auth } from '../common/access';
 import { CurrentAuth } from '../common/access.guard';
@@ -44,7 +44,7 @@ export class AdminController {
   setDepartment(@CurrentAuth() auth: Auth, @IdParam('departmentId') id: string, @ZBody(activeSchema) b: { isActive: boolean }, @Ip() ip: string) { return this.admin.setUnitActive(auth, 'departments', id, b.isActive, ip); }
 
   @AdminOnly() @Get('emails')
-  emails(@ZQuery(pageQuery) q: z.infer<typeof pageQuery>) { return this.admin.listEmails(q); }
+  emails(@ZQuery(emailListQuery) q: z.infer<typeof emailListQuery>) { return this.admin.listEmails(q); }
   @AdminOnly() @Post('emails/:emailId/retry') @HttpCode(204)
   retryEmail(@CurrentAuth() auth: Auth, @IdParam('emailId') id: string, @Ip() ip: string) { return this.admin.retryEmail(auth, id, ip); }
 }

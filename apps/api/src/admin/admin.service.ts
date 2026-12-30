@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { appSettingsSchema, createUserSchema, EmailRow, Page, pageQuery, userListQuery, UserRow, userStatusSchema } from '@gj/shared';
+import type { appSettingsSchema, createUserSchema, EmailRow, emailListQuery, Page, userListQuery, UserRow, userStatusSchema } from '@gj/shared';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import { readFaculties } from '../applications/applicant.service';
@@ -112,13 +112,14 @@ export class AdminService {
     });
   }
 
-  async listEmails(q: z.infer<typeof pageQuery>, eventId?: string): Promise<Page<EmailRow>> {
+  async listEmails(q: z.infer<typeof emailListQuery>, eventId?: string): Promise<Page<EmailRow>> {
     let base = this.db.selectFrom('email_outbox');
     if (eventId) base = base.where('event_id', '=', eventId);
+    if (q.filter === 'problem') base = base.where((eb) => eb.or([eb('status', '=', 'failed'), eb.and([eb('status', 'in', ['queued', 'sending']), eb('last_error', 'is not', null)])]));
     const total = await base.select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
     const rows = await base.selectAll().orderBy('created_at', 'desc').limit(q.pageSize).offset((q.page - 1) * q.pageSize).execute();
     return {
-      items: rows.map((r) => ({ id: r.id, toEmail: r.to_email, templateKey: r.template_key, status: r.status, attempts: r.attempts, lastError: r.last_error, createdAt: r.created_at.toISOString(), sentAt: r.sent_at?.toISOString() ?? null })),
+      items: rows.map((r) => ({ id: r.id, toEmail: r.to_email, templateKey: r.template_key, status: r.status, attempts: r.attempts, lastError: r.last_error, nextAttemptAt: r.status === 'queued' && r.last_error ? r.next_attempt_at.toISOString() : null, createdAt: r.created_at.toISOString(), sentAt: r.sent_at?.toISOString() ?? null })),
       total: Number(total.n), page: q.page, pageSize: q.pageSize,
     };
   }

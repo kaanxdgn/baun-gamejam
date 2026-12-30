@@ -6,7 +6,8 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(0).default(3000),
   DATABASE_URL: z.string().min(1),
-  APP_URL: z.url(),
+  /** Sondaki / atılır; yoksa e-postadaki bağlantı //hesap-etkinlestir olur ve açılmaz. */
+  APP_URL: z.url().transform((v) => v.replace(/\/+$/, '')),
   APP_SECRET: z.string().min(32, 'APP_SECRET en az 32 karakter olmalı'),
   /** smtp://kullanıcı:şifre@sunucu:kapı. "kapali": gönderim yapılmaz, e-postalar panelde "gönderilemedi" görünür ve sonra yeniden denenebilir. */
   SMTP_URL: z.string().optional().transform((v) => v || undefined),

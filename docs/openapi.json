@@ -1505,6 +1505,19 @@
        "minimum": 5,
        "maximum": 100
       }
+     },
+     {
+      "name": "filter",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "type": "string",
+       "enum": [
+        "all",
+        "problem"
+       ]
+      }
      }
     ],
     "responses": {
@@ -3552,6 +3565,19 @@
        "type": "integer",
        "minimum": 5,
        "maximum": 100
+      }
+     },
+     {
+      "name": "filter",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "type": "string",
+       "enum": [
+        "all",
+        "problem"
+       ]
       }
      }
     ],

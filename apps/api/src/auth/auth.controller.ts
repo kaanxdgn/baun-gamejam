@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, Patch, Post, Req, Res } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { changePasswordSchema, completeTokenSchema, forgotSchema, loginSchema, profileSchema, registerSchema } from '@gj/shared';
 import type { Response } from 'express';
@@ -6,18 +6,20 @@ import type { z } from 'zod';
 import { type AppRequest, type Auth, Public, SignedIn } from '../common/access';
 import { CurrentAuth } from '../common/access.guard';
 import { IdParam, ZBody } from '../common/zod';
+import { CONFIG, type Config } from '../config';
+import { devMailHint } from '../mail/transport';
 import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService, private readonly sessions: SessionService) {}
+  constructor(private readonly auth: AuthService, private readonly sessions: SessionService, @Inject(CONFIG) private readonly config: Config) {}
 
   @Public() @Throttle({ default: { limit: 60, ttl: 60_000 } }) @Post('register') @HttpCode(202)
-  register(@ZBody(registerSchema) body: z.infer<typeof registerSchema>, @Req() req: AppRequest) { return this.auth.register(body, req.ip); }
+  async register(@ZBody(registerSchema) body: z.infer<typeof registerSchema>, @Req() req: AppRequest) { await this.auth.register(body, req.ip); return devMailHint(this.config); }
 
   @Public() @Throttle({ default: { limit: 30, ttl: 60_000 } }) @Post('forgot-password') @HttpCode(202)
-  forgot(@ZBody(forgotSchema) body: z.infer<typeof forgotSchema>) { return this.auth.forgotPassword(body.email); }
+  async forgot(@ZBody(forgotSchema) body: z.infer<typeof forgotSchema>) { await this.auth.forgotPassword(body.email); return devMailHint(this.config); }
 
   @Public() @Throttle({ default: { limit: 60, ttl: 60_000 } }) @Post('complete-token') @HttpCode(204)
   async completeToken(@ZBody(completeTokenSchema) body: z.infer<typeof completeTokenSchema>, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
