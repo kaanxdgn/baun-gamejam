@@ -4,6 +4,7 @@
 
 - Ara ekranların, etkinlik, galeri ve oyun sayfalarının arkasında düşen renkli bloklar; altta "Arka planı durdur" düğmesi
 - Ana sayfada "Aşağı kaydır" düğmesi
+- Sunucuda otomatik yayın: `main` dalına gönderilen sürüm testlerden geçince kendiliğinden siteye alınır
 
 Yükseltme: komut gerekmez.
 
