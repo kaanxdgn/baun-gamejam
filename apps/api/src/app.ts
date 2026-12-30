@@ -149,6 +149,7 @@ export async function createApp(config: Config, transport?: MailTransport): Prom
   app.use((req: AppRequest, res: Response, next: NextFunction) => {
     req.id = randomUUID();
     res.setHeader('X-Request-Id', req.id);
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
     const started = Date.now(), path = req.path.replace(/^\/oyna\/.*/, '/oyna/…');
     // Sorgu metni, gövde ve başlıklar yazılmaz; kişisel veri ve anahtar içerebilirler. Oyun adresindeki imza da gizlenir.
