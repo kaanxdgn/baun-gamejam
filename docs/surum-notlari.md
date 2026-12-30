@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 1.4.0 (30 Aralık 2026)
+
+- Ara ekranların, etkinlik, galeri ve oyun sayfalarının arkasında düşen renkli bloklar; altta "Arka planı durdur" düğmesi
+- Ana sayfada "Aşağı kaydır" düğmesi
+
+Yükseltme: komut gerekmez.
+
 ## 1.3.0 (30 Aralık 2026)
 
 Projenin her bölümü baştan denendi, bulunan hatalar testleriyle birlikte düzeltildi.

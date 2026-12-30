@@ -23,10 +23,10 @@ test('aşağı kaydır düğmesi ilk ekranda görünür, başka düğmeyi kapatm
   await expect(ride).toBeHidden();
   await page.evaluate(() => scrollTo(0, 0));
   await expect(ride).toBeVisible();
-  await ride.click();
-  // Yumuşak kayma: birden atlamaz, ara konumlardan geçer.
-  const stops = await page.evaluate(async () => { const seen = new Set<number>(); for (let i = 0; i < 40; i++) { seen.add(Math.round(scrollY)); await new Promise((r) => setTimeout(r, 40)); } return seen.size; });
-  expect(stops).toBeGreaterThan(3);
+  // Yumuşak kayma: ani kaydırma konumu tıklama anında değiştirir, yumuşak kayma sonraki karelerde ilerler.
+  const at = await ride.evaluate((b: HTMLElement) => { const from = scrollY; b.click(); return scrollY - from; });
+  expect(at).toBe(0);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
   await expect(ride).toBeHidden();
 });
 
