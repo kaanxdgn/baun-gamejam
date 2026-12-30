@@ -109,7 +109,10 @@ test('jüri değerlendirir, onaylayınca kilitlenir; ziyaretçi oyunu oynar, üy
   await expectAccessible(guest);
   await guest.getByRole('link', { name: 'Hata Ayıkla' }).first().click();
   await guest.getByRole('button', { name: 'Tarayıcıda oyna' }).click();
-  await expect(guest.frameLocator('iframe').getByText(/ok tuşları veya fareyle/)).toBeVisible();
+  const oyun = guest.frameLocator('iframe');
+  await expect(oyun.getByText(/Dağılmış parçaları al/)).toBeVisible();
+  await oyun.getByRole('button', { name: 'Başla' }).click();
+  await expect(oyun.getByText('Bölüm 1 / 4, 0 satır tamam')).toBeVisible();
   await expectAccessible(guest);
   await login(guest, 'ogrenci1@ogrenci');
   await guest.goto('/');

@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/app';
 import { readConfig } from '../src/config';
 import { samplePdf } from '../src/db/sample-pdf';
-import { sampleGame } from '../src/db/sample-zip';
+import { oyunZip } from '../src/db/ornek-oyunlar';
 import { FilesService } from '../src/files/files.service';
 import { ORIGIN, PASSWORD, startApp, type TestApp, unique } from './helpers';
 
@@ -87,7 +87,7 @@ test('STORAGE=database: disk sıfırlansa da transkript, görsel ve tarayıcı o
     const e = await s.event({ status: 'published' });
     const u = await s.user({ roles: [['participant', e], ['organizer', e]] });
     const meta = { ownerId: u.id, eventId: e };
-    const pdf = samplePdf(['kalıcı']), zip = sampleGame('Kalıcı', '#123456');
+    const pdf = samplePdf(['kalıcı']), zip = oyunZip('Demlik');
     const id = await files.storeTranscript(s.db, { buffer: pdf, originalname: 'a.pdf' }, meta, async (f) => f);
     const team = await s.db.insertInto('teams').values({ event_id: e, name: 'T' }).returning('id').executeTakeFirstOrThrow();
     const g = await s.db.insertInto('games').values({ event_id: e, team_id: team.id, slug: 'k', name: 'K', description: 'x', published_at: new Date() }).returning('id').executeTakeFirstOrThrow();
