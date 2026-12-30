@@ -49,7 +49,9 @@ export async function extractHtml5(zipPath: string, target: string) {
     let total = 0;
     for (const f of files) {
       if (!f.fileName.startsWith(prefix)) continue;
-      const name = f.fileName.slice(prefix.length);
+      const raw = f.fileName.slice(prefix.length);
+      // Oyun hep index.html adıyla açılır; INDEX.HTML diye yüklenen dosya da bulunmalı.
+      const name = /^index\.html$/i.test(raw) ? 'index.html' : raw;
       // Sembolik bağlantı, sunucudaki başka bir dosyayı gösterebilirdi.
       if (((f.externalFileAttributes >>> 16) & 0o170000) === 0o120000) throw new Html5Error('ZIP içinde sembolik bağlantı olamaz');
       if (f.isEncrypted()) throw new Html5Error('Şifreli ZIP açılamaz');
