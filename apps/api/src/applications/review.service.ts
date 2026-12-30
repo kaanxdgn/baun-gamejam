@@ -140,7 +140,7 @@ export class ReviewService {
     const e = await db.selectFrom('events').select(['programmer_quota', 'designer_quota', 'settings']).where('id', '=', eventId).executeTakeFirst();
     if (!e) throw forbidden();
     const waitlist = (e.settings as unknown as EventSettings).selection.waitlist;
-    const rows = await db.selectFrom('applications as a').innerJoin('application_scoreboard as s', 's.application_id', 'a.id').where('a.event_id', '=', eventId)
+    const rows = await db.selectFrom('applications as a').innerJoin('application_scoreboard as s', 's.application_id', 'a.id').where('a.event_id', '=', eventId).where('s.event_id', '=', eventId) // İkinci koşul görünümü daraltır; olmazsa bütün yılların puanı hesaplanır.
       .select(['a.id', 'a.full_name', 'a.class_year', 'a.status', 'a.category', 'a.previously_rejected', 'a.student_verified_at', 's.review_count', 's.average_score', 's.bonus'])
       .orderBy(sql`s.average_score + s.bonus`, (o) => o.desc().nullsLast()).orderBy('s.average_score', 'desc').orderBy('a.gpa', 'desc').orderBy('a.created_at').orderBy('a.id').execute();
     const open = rows.filter((r) => r.status === 'submitted' || r.status === 'waitlisted');
@@ -182,7 +182,7 @@ export class ReviewService {
   }
 
   async exportCsv(auth: Auth, eventId: string, q: z.infer<typeof applicationQuery>, ip: string) {
-    const rows = await this.filter(eventId, auth.userId, q).innerJoin('application_scoreboard as s', 's.application_id', 'a.id').select(['a.phone', 's.average_score', 's.bonus']).orderBy('a.category').orderBy('a.full_name').execute();
+    const rows = await this.filter(eventId, auth.userId, q).innerJoin('application_scoreboard as s', 's.application_id', 'a.id').where('s.event_id', '=', eventId).select(['a.phone', 's.average_score', 's.bonus']).orderBy('a.category').orderBy('a.full_name').execute();
     await audit(this.db, { actorId: auth.userId, action: 'application.exported', eventId, entityType: 'event', entityId: eventId, detail: { count: rows.length }, ip });
     const head = ['Ad soyad', 'Öğrenci no', 'E-posta', 'Telefon', 'Fakülte', 'Bölüm', 'Sınıf', 'Not ortalaması', 'Kategori', 'Durum', 'Davet', 'Önceden reddedildi', 'Puan', 'Öncelik puanı'];
     const tr = (n: unknown) => (n === null ? '' : String(round(Number(n))).replace('.', ','));
