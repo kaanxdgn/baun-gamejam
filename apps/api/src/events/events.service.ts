@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type assignRoleSchema, type createEventSchema, DEFAULT_FIELDS, eventPhase, type EventSettings, type eventStatusSchema, type EventSummary, type EventTheme, type ManagedEvent, type PublicEvent, type RoleRow, type UpdateEvent } from '@gj/shared';
-import type { Selectable } from 'kysely';
+import { type Selectable, sql } from 'kysely';
 import type { z } from 'zod';
 import { type Auth, isAdmin, rolesIn } from '../common/access';
 import { audit } from '../common/audit';
@@ -111,7 +111,9 @@ export class EventsService {
     });
   }
 
+  /** Aynı adla eş zamanlı açılan etkinlikler sıraya girer; ikisi aynı adresi seçemez. */
   private async freeSlug(trx: Trx, base: string) {
+    await sql`SELECT pg_advisory_xact_lock(hashtext('event-slug'))`.execute(trx);
     const taken = new Set((await trx.selectFrom('events').select('slug').where('slug', 'like', `${base}%`).execute()).map((r) => r.slug));
     let slug = base;
     for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
