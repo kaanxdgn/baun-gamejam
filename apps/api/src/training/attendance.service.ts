@@ -20,9 +20,12 @@ async function settingsOf(db: Queryable, eventId: string) {
 }
 type SummaryRow = { total: number | null; present: number | null; late: number | null; excused: number | null; absent: number | null; percent: string | number | null };
 function totals(r: SummaryRow | undefined, min: number): AttendanceTotals {
-  const percent = r?.percent === null || r?.percent === undefined ? null : Math.round(Number(r.percent) * 10) / 10;
-  // Sınır karşılaştırması yuvarlanmamış oranla yapılır.
-  return { total: r?.total ?? 0, present: r?.present ?? 0, late: r?.late ?? 0, excused: r?.excused ?? 0, absent: r?.absent ?? 0, percent, meets: percent === null ? null : Number(r!.percent) >= min - 1e-9 };
+  const exact = r?.percent === null || r?.percent === undefined ? null : Number(r.percent);
+  // Sınır karşılaştırması yuvarlanmamış oranla yapılır. Yuvarlanınca sınıra ulaşmış görünen eksik oran aşağı yuvarlanır.
+  const meets = exact === null ? null : exact >= min - 1e-9;
+  const near = exact === null ? null : Math.round(exact * 10) / 10;
+  const percent = meets === false && near! >= min ? Math.floor(exact! * 10) / 10 : near;
+  return { total: r?.total ?? 0, present: r?.present ?? 0, late: r?.late ?? 0, excused: r?.excused ?? 0, absent: r?.absent ?? 0, percent, meets };
 }
 
 @Injectable()
@@ -74,7 +77,7 @@ export class AttendanceService {
     const expiresAt = new Date(Math.min(now + qrSeconds * 1000, s.closes_at.getTime()));
     await this.db.deleteFrom('attendance_qr_tokens').where('session_id', '=', id).where('expires_at', '<', new Date(now - 3600_000)).execute();
     await this.db.insertInto('attendance_qr_tokens').values({ session_id: id, token_hash: sha256(token), expires_at: expiresAt }).execute();
-    return { token, expiresAt: expiresAt.toISOString() };
+    return { token, expiresAt: expiresAt.toISOString(), validMs: expiresAt.getTime() - now };
   }
 
   async checkIn(auth: Auth, token: string): Promise<CheckInResult> {
@@ -150,12 +153,14 @@ export class AttendanceWorker extends IntervalWorker {
     return this.db.transaction().execute(async (trx) => {
       const claimed = await trx.updateTable('attendance_sessions').set({ processed_at: new Date() }).where('id', '=', id).where('processed_at', 'is', null).returning('id').executeTakeFirst();
       if (!claimed) return;
-      const absent = await trx.insertInto('attendance_records').columns(['session_id', 'user_id', 'status', 'source'])
+      await trx.insertInto('attendance_records').columns(['session_id', 'user_id', 'status', 'source'])
         .expression((eb) => eb.selectFrom('role_assignments').select([eb.val(id).$castTo<string>().as('session_id'), 'user_id', sql<AttendanceStatus>`'absent'::attendance_status`.as('status'), sql<string>`'system'`.as('source')]).where('event_id', '=', eventId).where('role', '=', 'participant'))
-        .onConflict((oc) => oc.columns(['session_id', 'user_id']).doNothing()).returning('user_id').execute();
-      if (!absent.length) return;
+        .onConflict((oc) => oc.columns(['session_id', 'user_id']).doNothing()).execute();
+      // Eğitmenin elle "katılmadı" veya "geç" yazdığı kişi de oranı düştüyse uyarılır.
+      const missed = await trx.selectFrom('attendance_records').select('user_id').where('session_id', '=', id).where('status', 'in', ['absent', 'late']).execute();
+      if (!missed.length) return;
       const { minPercent } = await settingsOf(trx, eventId);
-      const low = await trx.selectFrom('attendance_summary as s').innerJoin('users as u', 'u.id', 's.user_id').select(['u.id', 'u.email', 's.percent']).where('s.event_id', '=', eventId).where('s.user_id', 'in', absent.map((a) => a.user_id)).where('s.percent', '<', String(minPercent)).execute();
+      const low = await trx.selectFrom('attendance_summary as s').innerJoin('users as u', 'u.id', 's.user_id').select(['u.id', 'u.email', 's.percent']).where('s.event_id', '=', eventId).where('s.user_id', 'in', missed.map((a) => a.user_id)).where('s.percent', '<', String(minPercent)).execute();
       for (const p of low) await enqueueEmail(trx, { to: p.email, userId: p.id, eventId, template: 'attendance_warning', params: { oran: trNumber(Math.floor(Number(p.percent) * 10) / 10), sinir: String(minPercent) }, dedupeKey: `attendance:${id}:${p.id}` });
     });
   }

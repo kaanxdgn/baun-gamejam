@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { materialSchema, ratingSchema, TrainingDetail, TrainingInput, TrainingRow } from '@gj/shared';
 import type { Response } from 'express';
+import { sql } from 'kysely';
 import type { z } from 'zod';
 import { type Auth, rolesIn } from '../common/access';
 import { audit } from '../common/audit';
@@ -68,14 +69,18 @@ export class TrainingService {
     });
   }
 
-  /** Etkinlik satırı kilitlenir: aynı kişiye aynı saatte iki eğitim eş zamanlı isteklerle de atanamaz. */
+  /** Etkinlik satırı kilitlenir: aynı anda gelen iki değişiklik birbirinin üstüne yazamaz. */
   private async check(trx: Trx, eventId: string, v: TrainingInput, exceptId?: string) {
     const e = await lockActiveEvent(trx, eventId);
     if ((e.training_starts_at && Date.parse(v.startsAt) < e.training_starts_at.getTime()) || (e.training_ends_at && Date.parse(v.endsAt) > e.training_ends_at.getTime()))
       throw invalid({ startsAt: 'Eğitim, etkinliğin eğitim tarihleri içinde olmalı' });
     if (!v.staff.length) return e;
+    // Kişi başka etkinlikte de eğitmen olabilir; etkinlik kilidi ona yetmez, kişi başına ayrıca kilit alınır. Sıralı alınır, kilitler birbirini beklemez.
+    for (const id of v.staff.map((s) => s.userId).sort()) await sql`SELECT pg_advisory_xact_lock(727003, hashtext(${id}))`.execute(trx);
+    // Onaylı hakedişi olan kişi, görevi geri alınmış olsa da bu eğitimin kaydında kalır; yoksa eğitim bir daha düzenlenemezdi.
+    const kept = exceptId ? await trx.selectFrom('earnings').select(['user_id', 'role']).where('training_id', '=', exceptId).where('status', '<>', 'draft').execute() : [];
     const roles = await trx.selectFrom('role_assignments').select(['user_id', 'role']).where('event_id', '=', eventId).where('user_id', 'in', v.staff.map((s) => s.userId)).execute();
-    if (v.staff.some((s) => !roles.some((r) => r.user_id === s.userId && r.role === s.role))) throw invalid({ staff: 'Seçilen kişinin bu etkinlikte o görevi yok. Önce “Görevliler” bölümünden görev ver' });
+    if (v.staff.some((s) => ![...roles, ...kept].some((r) => r.user_id === s.userId && r.role === s.role))) throw invalid({ staff: 'Seçilen kişinin bu etkinlikte o görevi yok. Önce “Görevliler” bölümünden görev ver' });
     let q = trx.selectFrom('training_staff as s').innerJoin('trainings as t', 't.id', 's.training_id').innerJoin('users as u', 'u.id', 's.user_id').select(['u.full_name', 't.title'])
       .where('s.user_id', 'in', v.staff.map((s) => s.userId)).where('t.cancelled_at', 'is', null).where('t.starts_at', '<', new Date(v.endsAt)).where('t.ends_at', '>', new Date(v.startsAt));
     if (exceptId) q = q.where('t.id', '<>', exceptId);

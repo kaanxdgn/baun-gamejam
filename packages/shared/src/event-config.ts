@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { required } from './common';
 import { creativeSettingsSchema, jurySettingsSchema, teamSettingsSchema, votingSettingsSchema } from './jam';
 import { mediaSettingsSchema, remindersSchema } from './social';
 
+const percent = required(z.coerce.number('0 ile 100 arasında yaz').int('Tam sayı yaz').min(0, '0 ile 100 arasında yaz').max(100, '0 ile 100 arasında yaz'));
 const bonus = z.coerce.number().min(0).max(50);
 export const eventSettingsSchema = z.object({
   visibility: z.object({ people: z.boolean(), quota: z.boolean(), schedule: z.boolean() }),
@@ -14,7 +16,7 @@ export const eventSettingsSchema = z.object({
   }),
   creative: creativeSettingsSchema, teams: teamSettingsSchema, jury: jurySettingsSchema, voting: votingSettingsSchema,
   media: mediaSettingsSchema, reminders: remindersSchema,
-  attendance: z.object({ minPercent: z.coerce.number().int().min(0, '0 ile 100 arasında yaz').max(100, '0 ile 100 arasında yaz'), latePercent: z.coerce.number().int().min(0).max(100), excused: z.enum(['exclude', 'present', 'absent']), qrSeconds: z.coerce.number().int().min(15, 'En az 15 saniye').max(300, 'En fazla 300 saniye') }),
+  attendance: z.object({ minPercent: percent, latePercent: percent, excused: z.enum(['exclude', 'present', 'absent']), qrSeconds: z.coerce.number().int().min(15, 'En az 15 saniye').max(300, 'En fazla 300 saniye') }),
 });
 export type EventSettings = z.infer<typeof eventSettingsSchema>;
 

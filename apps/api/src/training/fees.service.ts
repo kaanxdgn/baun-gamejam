@@ -70,7 +70,7 @@ export class FeesService {
       await lockActiveEvent(trx, eventId);
       const r = await trx.deleteFrom('fee_rates').where('id', '=', id).where('event_id', '=', eventId).returning('user_id').executeTakeFirst();
       if (!r) throw notFound('Ücret kaydı bulunamadı.');
-      if (r.user_id === auth.userId && !isAdmin(auth)) throw forbidden('Kendi ücretini değiştiremezsin.');
+      if (r.user_id === auth.userId && !isAdmin(auth)) throw forbidden('Kendi ücretini kaldıramazsın.');
       await audit(trx, { actorId: auth.userId, action: 'fee.rate_removed', eventId, entityType: 'user', entityId: r.user_id, ip });
     });
   }
@@ -115,7 +115,7 @@ export class FeesService {
       this.notOwn(auth, e.user_id);
       if (`${e.status}>${p.status}` !== 'pending_payment>approved' && `${e.status}>${p.status}` !== 'approved>paid') throw conflict('invalid_transition', `Bu hakedişin durumu “${EARNING_STATUS[e.status]}”. Önce ödeme onaylanır, sonra ödendi olarak işaretlenir.`);
       const paidAt = p.status === 'paid' ? new Date(p.paidAt ?? Date.now()) : null;
-      if (paidAt && paidAt.getTime() > Date.now() + 86_400_000) throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { paidAt: 'Ödeme tarihi ileri bir tarih olamaz' });
+      if (paidAt && paidAt.getTime() > Date.now() + 300_000) throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { paidAt: 'Ödeme tarihi ileri bir tarih olamaz' });
       await trx.updateTable('earnings').set({ status: p.status, paid_at: paidAt, payment_note: p.note ?? e.payment_note, version: e.version + 1 }).where('id', '=', id).execute();
       await audit(trx, { actorId: auth.userId, action: p.status === 'paid' ? 'earning.paid' : 'earning.payment_approved', eventId, entityType: 'earning', entityId: id, detail: { note: p.note ?? null }, ip });
     });
