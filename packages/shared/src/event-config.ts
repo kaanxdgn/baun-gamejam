@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { creativeSettingsSchema, jurySettingsSchema, teamSettingsSchema, votingSettingsSchema } from './jam';
+import { decimal } from './common';
 import { mediaSettingsSchema, remindersSchema } from './social';
 
-const bonus = z.coerce.number().min(0).max(50);
+const bonus = decimal(z.coerce.number().min(0).max(50));
 export const eventSettingsSchema = z.object({
   visibility: z.object({ people: z.boolean(), quota: z.boolean(), schedule: z.boolean() }),
   selection: z.object({
@@ -44,7 +45,7 @@ export const faqsSchema = z.object({ faqs: z.array(z.object({ question: z.string
 export const criteriaSchema = z.object({
   criteria: z.array(z.object({
     name: z.string().trim().min(2, 'Kriter adını yaz').max(80), description: z.string().trim().max(500).default(''),
-    minScore: z.coerce.number().min(0).max(1000), maxScore: z.coerce.number().min(1).max(1000), weight: z.coerce.number().gt(0, 'Ağırlık 0’dan büyük olmalı').max(100),
+    minScore: decimal(z.coerce.number().min(0).max(1000)), maxScore: decimal(z.coerce.number().min(1).max(1000)), weight: decimal(z.coerce.number().gt(0, 'Ağırlık 0’dan büyük olmalı').max(100)),
   })).min(1, 'En az bir kriter gerekli').max(20),
 }).superRefine((v, ctx) => {
   v.criteria.forEach((c, i) => { if (c.maxScore <= c.minScore) ctx.addIssue({ code: 'custom', path: ['criteria', i, 'maxScore'], message: 'En yüksek puan en düşükten büyük olmalı' }); });

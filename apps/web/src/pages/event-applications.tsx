@@ -45,8 +45,8 @@ function Detail({ e, id, onBack }: { e: ManagedEvent; id: string; onBack: () => 
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
   const a = q.data;
   const refresh = () => Promise.all([q.refetch(), queryClient.invalidateQueries({ queryKey: ['applications', e.id] })]);
-  const verify = async (verified: boolean) => { try { await api('PUT', `${base}/verification`, { verified }); await refresh(); toast(verified ? 'Öğrenci durumu onaylandı' : 'Onay kaldırıldı'); } catch (err) { toast(errorText(err), true); } };
-  const text = { accepted: ['Adayı kabul et', 'Adaya kabul e-postası gider ve katılımını onaylaması istenir.', 'Kabul et'], waitlisted: ['Yedek listeye al', 'Adaya yedek listede olduğu bildirilir.', 'Yedeğe al'], rejected: ['Başvuruyu reddet', a.status === 'accepted' ? 'Adayın daveti ve katılımcı yetkisi iptal edilir, sonuç e-postası gider.' : 'Adaya sonuç e-postası gider.', 'Reddet'] } as const;
+  const verify = async (verified: boolean) => { try { await api('PUT', `${base}/verification`, { verified, version: a.version }); await refresh(); toast(verified ? 'Öğrenci durumu onaylandı' : 'Onay kaldırıldı'); } catch (err) { toast(errorText(err), true); } };
+  const text = { accepted: ['Adayı kabul et', 'Adaya kabul e-postası gider ve katılımını onaylaması istenir.', 'Kabul et'], waitlisted: ['Yedek listeye al', 'Adaya yedek listede olduğu bildirilir.', 'Yedeğe al'], rejected: ['Başvuruyu reddet', a.status === 'accepted' ? 'Adayın daveti ve katılımcı yetkisi iptal edilir, sonuç e-postası gider. Ayar açıksa boşalan yere sıradaki yedek davet edilir.' : 'Adaya sonuç e-postası gider.', 'Reddet'] } as const;
   const can = e.status === 'published' && a.status !== 'withdrawn';
   return (
     <>

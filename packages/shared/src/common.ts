@@ -1,5 +1,17 @@
 import { z } from 'zod';
 
+/** Kendi mesajı yazılmamış kurallar da ekranda Türkçe görünür. */
+z.config({
+  customError: (i) => {
+    const kind = (i as { origin?: string }).origin;
+    if (i.code === 'too_big') return kind === 'string' ? `En fazla ${i.maximum} karakter yaz` : kind === 'number' ? `En fazla ${i.maximum} olabilir` : `En fazla ${i.maximum} tane olabilir`;
+    if (i.code === 'too_small') return kind === 'string' ? (Number(i.minimum) <= 1 ? 'Bu alan gerekli' : `En az ${i.minimum} karakter yaz`) : kind === 'number' ? `En az ${i.minimum} olmalı` : `En az ${i.minimum} tane gerekli`;
+    if (i.code === 'invalid_type') return i.expected === 'int' ? 'Tam sayı yaz' : i.expected === 'number' ? 'Bir sayı yaz' : 'Bu alan gerekli';
+    if (i.code === 'invalid_value') return 'Listeden bir seçenek seç';
+    return 'Geçersiz değer';
+  },
+});
+
 export const ROLES = ['system_admin', 'organizer', 'instructor', 'assistant_instructor', 'jury', 'participant', 'applicant'] as const;
 export type Role = (typeof ROLES)[number];
 export type EventRole = Exclude<Role, 'system_admin'>;
@@ -21,11 +33,14 @@ export const ASSIGNABLE_ROLES = ['organizer', 'instructor', 'assistant_instructo
 export const blankToNull = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), schema.nullable());
 
+/** Türkçe klavyedeki virgülü ondalık ayırıcı sayar; boş değer 0 olmaz, hata verir. */
+export const decimal = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : typeof v === 'string' ? v.replace(',', '.') : v), schema);
+
 /** javascript: gibi şemaları reddeder. */
 export const httpUrl = z.url({ protocol: /^https?$/, error: 'Adres http:// veya https:// ile başlamalı' }).max(500);
 export const email = z.string().trim().toLowerCase().max(200).pipe(z.email('Geçerli bir e-posta adresi yaz'));
 export const uuid = z.uuid('Geçersiz kimlik');
-export const phone = z.string().trim().regex(/^\+?[0-9 ()-]{10,20}$/, 'Geçerli bir telefon numarası yaz');
+export const phone = z.string().trim().regex(/^(?=(?:\D*\d){10,15}\D*$)\+?[0-9 ()-]{10,20}$/, 'Geçerli bir telefon numarası yaz');
 
 export const pageQuery = z.object({
   page: z.coerce.number().int().min(1).max(10000).default(1),

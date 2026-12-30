@@ -52,7 +52,7 @@ export class ReviewController {
   @EventRoles('organizer') @Put('applications/:applicationId/review') @HttpCode(204)
   review(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('applicationId') id: string, @ZBody(reviewSchema) b: z.infer<typeof reviewSchema>, @Ip() ip: string) { return this.reviews.review(a, e, id, b, ip); }
   @EventRoles('organizer') @Put('applications/:applicationId/verification') @HttpCode(204)
-  verify(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('applicationId') id: string, @ZBody(verifySchema) b: { verified: boolean }, @Ip() ip: string) { return this.reviews.verify(a, e, id, b.verified, ip); }
+  verify(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('applicationId') id: string, @ZBody(verifySchema) b: z.infer<typeof verifySchema>, @Ip() ip: string) { return this.reviews.verify(a, e, id, b, ip); }
   @EventRoles('organizer') @Post('applications/:applicationId/decision') @HttpCode(204)
   decision(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('applicationId') id: string, @ZBody(decisionSchema) b: z.infer<typeof decisionSchema>, @Ip() ip: string) { return this.reviews.manualDecision(a, e, id, b, ip); }
   @EventRoles('organizer') @Get('selection')

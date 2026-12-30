@@ -58,12 +58,14 @@ export async function closeInvitation(trx: Trx, eventId: string, applicationId: 
   await inviteNext(trx, eventId, a.category);
 }
 
-async function inviteNext(trx: Trx, eventId: string, category: Category) {
+/** except: yeri az önce geri alınan aday; boşalttığı yere kendisi çağrılmaz. */
+export async function inviteNext(trx: Trx, eventId: string, category: Category, except?: string) {
   const e = await trx.selectFrom('events').select(['settings', 'status', 'training_starts_at']).where('id', '=', eventId).executeTakeFirstOrThrow();
   if (!(e.settings as unknown as EventSettings).selection.autoInviteWaitlist || e.status !== 'published' || (e.training_starts_at && e.training_starts_at.getTime() <= Date.now())) return;
   if ((await seatsLeft(trx, eventId, category)) <= 0) return;
-  const next = await trx.selectFrom('applications').selectAll().where('event_id', '=', eventId).where('category', '=', category).where('status', '=', 'waitlisted').where('student_verified_at', 'is not', null)
-    .orderBy('waitlist_rank', (ob) => ob.asc().nullsLast()).orderBy('created_at').limit(1).forUpdate().executeTakeFirst();
+  let waiting = trx.selectFrom('applications').selectAll().where('event_id', '=', eventId).where('category', '=', category).where('status', '=', 'waitlisted').where('student_verified_at', 'is not', null);
+  if (except) waiting = waiting.where('id', '<>', except);
+  const next = await waiting.orderBy('waitlist_rank', (ob) => ob.asc().nullsLast()).orderBy('created_at').limit(1).forUpdate().executeTakeFirst();
   if (!next) return;
   await decide(trx, next, 'accepted', { actorId: null, manual: false, reason: 'Boşalan yere yedek listeden çağrıldı' });
   await audit(trx, { actorId: null, action: 'invitation.waitlist_promoted', eventId, entityType: 'application', entityId: next.id });

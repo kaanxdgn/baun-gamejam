@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { httpUrl, pageQuery, phone, uuid } from './common';
+import { decimal, httpUrl, pageQuery, phone, uuid } from './common';
 import { fullName } from './auth';
 import type { Criterion, FormField } from './event-config';
 
@@ -17,8 +17,8 @@ export const applicationSchema = z.object({
   fullName, phone,
   studentNo: z.string().trim().regex(/^[0-9]{6,15}$/, 'Öğrenci numaran yalnızca rakamlardan oluşmalı'),
   facultyId: z.uuid('Fakülteni seç'), departmentId: z.uuid('Bölümünü seç'),
-  classYear: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number('Sınıfını seç').int().min(0).max(6)),
-  gpa: z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.replace(',', '.')) : v), z.coerce.number('Not ortalamanı 4’lük sistemde yaz').min(0, 'Ortalama 0 ile 4 arasında olmalı').max(4, 'Ortalama 0 ile 4 arasında olmalı')),
+  classYear: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number('Sınıfını seç').int().min(0).max(6)),
+  gpa: decimal(z.coerce.number('Not ortalamanı 4’lük sistemde yaz').min(0, 'Ortalama 0 ile 4 arasında olmalı').max(4, 'Ortalama 0 ile 4 arasında olmalı')),
   category,
   answers: z.record(z.string().max(40), z.unknown()).default({}),
 });
@@ -53,9 +53,9 @@ export const applicationQuery = pageQuery.extend({
   review: optionalFilter(z.enum(['mine', 'missing'])), repeat: optionalFilter(z.enum(['yes'])),
   sort: z.enum(['created_at', 'full_name', 'gpa']).default('created_at'),
 });
-export const reviewSchema = z.object({ scores: z.record(uuid, z.coerce.number()), privateNote: z.string().trim().max(3000).default('') });
+export const reviewSchema = z.object({ scores: z.record(uuid, decimal(z.coerce.number())), privateNote: z.string().trim().max(3000).default('') });
 export const decisionSchema = z.object({ status: z.enum(['accepted', 'waitlisted', 'rejected']), reason: z.string().trim().min(5, 'En az 5 karakterlik bir gerekçe yaz').max(500) });
-export const verifySchema = z.object({ verified: z.boolean() });
+export const verifySchema = z.object({ verified: z.boolean(), version: z.number().int().optional() });
 export const selectionApplySchema = z.object({ token: z.string().length(64) });
 export const facultySchema = z.object({ name: z.string().trim().min(2, 'Adını yaz').max(150) });
 export const departmentSchema = facultySchema.extend({ facultyId: uuid });
@@ -63,7 +63,7 @@ export const activeSchema = z.object({ isActive: z.boolean() });
 
 export interface Faculty { id: string; name: string; isActive: boolean; departments: { id: string; name: string; isActive: boolean }[] }
 export interface MyApplication {
-  id: string; eventId: string; eventName: string; eventSlug: string; status: ApplicationStatus; createdAt: string; updatedAt: string; canEdit: boolean;
+  id: string; eventId: string; eventName: string; eventSlug: string; archived: boolean; status: ApplicationStatus; createdAt: string; updatedAt: string; canEdit: boolean;
   data: ApplicationInput & { answers: Record<string, unknown> }; transcriptName: string;
   invitation: { status: InvitationStatus; respondBy: string } | null;
 }
@@ -74,7 +74,7 @@ export interface ApplicationRow {
 }
 export interface Review { reviewer: string; mine: boolean; total: number; scores: Record<string, number>; privateNote: string | null }
 export interface ApplicationDetail extends ApplicationRow {
-  phone: string; answers: { label: string; value: string }[]; githubUrl: string | null; transcriptName: string; respondBy: string | null;
+  version: number; phone: string; answers: { label: string; value: string }[]; githubUrl: string | null; transcriptName: string; respondBy: string | null;
   criteria: Criterion[]; reviews: Review[]; hiddenReviews: number; bonus: number;
   decisions: { from: ApplicationStatus; to: ApplicationStatus; manual: boolean; reason: string | null; by: string | null; at: string }[];
   emails: { id: string; templateKey: string; status: string; at: string }[];
