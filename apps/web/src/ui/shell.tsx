@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api, get, queryClient, useMe } from '../lib/api';
 import { Failure, Loading, toast, Toasts } from './parts';
@@ -15,7 +15,14 @@ export function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   useEffect(() => { document.documentElement.dataset.theme = mode; }, [mode]);
-  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  const main = useRef<HTMLElement>(null), before = useRef(pathname);
+  // Sayfa değişince tıklanan bağlantı ekrandan kalkar; klavye ve ekran okuyucu yeni içerikten devam eder.
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); if (before.current !== pathname) main.current?.focus({ preventScroll: true }); before.current = pathname; }, [pathname]);
+  // Tarayıcı sekmesinin adı sayfanın başlığını izler; içerik sonradan geldiği için başlık beklenir.
+  useEffect(() => {
+    const name = () => { const h = pathname === '/' ? '' : main.current?.querySelector('h1')?.textContent; document.title = h ? `${h} | BAÜN Game Jam` : 'BAÜN Game Jam'; }, seen = new MutationObserver(name);
+    name(); seen.observe(main.current!, { childList: true, characterData: true, subtree: true }); return () => seen.disconnect();
+  }, [pathname]);
   const toggle = () => { const next = mode === 'dark' ? 'light' : 'dark'; setMode(next); try { localStorage.setItem('tema', next); } catch { /* saklanamazsa bu oturumda geçerli kalır */ } };
   async function logout() {
     try { await api('POST', '/auth/logout'); } catch (e) { return toast((e as Error).message, true); }
@@ -36,7 +43,7 @@ export function Shell() {
           <button className="link" onClick={toggle}>{mode === 'dark' ? 'Açık tema' : 'Koyu tema'}</button>
         </nav>
       </header>
-      <main id="icerik" tabIndex={-1}><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
+      <main id="icerik" ref={main} tabIndex={-1}><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
       <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link> <Link to="/gizlilik">Gizlilik</Link></footer>
       <Toasts />
     </>

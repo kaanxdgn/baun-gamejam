@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 import { api, errorText, get, useMe } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Field, FormError, Select, TextArea, useForm } from '../ui/form';
-import { Confirm, Empty, Failure, Loading, Pager, toast } from '../ui/parts';
+import { Confirm, Empty, Failure, Loading, Pager, Tabs, toast } from '../ui/parts';
 import { AuditTable } from './audit-table';
 import { Emails } from './emails';
 import { Templates } from './event-social';
@@ -14,7 +14,7 @@ const TABS = [['kullanicilar', 'Kullanıcılar'], ['epostalar', 'E-postalar'], [
 export function Admin() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('bolum') ?? 'kullanicilar';
-  return <div className="wrap"><h1>Yönetim</h1><nav className="tabs" aria-label="Yönetim bölümleri">{TABS.map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setParams({ bolum: k })}>{l}</button>)}</nav>{tab === 'epostalar' ? <><Emails base="/admin" /><Templates base="/admin" note="Bütün etkinliklerin varsayılan metinleridir; etkinlik kendi metnini yazabilir." /></> : tab === 'kayitlar' ? <Audit /> : tab === 'fakulteler' ? <Faculties /> : tab === 'ayarlar' ? <Settings /> : <Users />}</div>;
+  return <div className="wrap"><h1>Yönetim</h1><Tabs label="Yönetim bölümleri" list={TABS} value={tab} onChange={(k) => setParams({ bolum: k })} />{tab === 'epostalar' ? <><Emails base="/admin" /><Templates base="/admin" note="Bütün etkinliklerin varsayılan metinleridir; etkinlik kendi metnini yazabilir." /></> : tab === 'kayitlar' ? <Audit /> : tab === 'fakulteler' ? <Faculties /> : tab === 'ayarlar' ? <Settings /> : <Users />}</div>;
 }
 const USER_STATUS = { active: 'Etkin', pending: 'Etkinleştirme bekliyor', disabled: 'Kapalı' };
 type Action = { user: UserRow; kind: 'disable' | 'enable' | 'sessions' | 'admin' | 'unadmin' | 'erase' };
