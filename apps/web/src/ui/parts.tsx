@@ -1,15 +1,19 @@
 import { COUNT_LIMIT } from '@gj/shared';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { ApiError, errorText } from '../lib/api';
 import { TextArea } from './form';
+import { BlokResim, bolumOf } from './sahne';
 
-export const Loading = () => <div className="state" role="status"><span className="spinner" aria-hidden />Yükleniyor</div>;
+export const Loading = () => <div className="state" role="status"><span className="bekle" aria-hidden><i /><i /><i /><i /></span>Yükleniyor</div>;
 /** Kayıt yoksa veya yetki yoksa yeniden denemek işe yaramaz; onun yerine çıkış yolu gösterilir. */
 export const Failure = ({ error, retry }: { error: unknown; retry?: () => void }) => (
   <div className="state" role="alert"><p>{errorText(error)}</p>{retry && (error instanceof ApiError && [403, 404].includes(error.status) ? <Link className="btn" to="/">Etkinliklere dön</Link> : <button className="btn" onClick={retry}>Tekrar dene</button>)}</div>
 );
-export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="state"><h2>{title}</h2>{children}</div>;
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  const { pathname, search } = useLocation();
+  return <div className="state"><BlokResim bolum={bolumOf(pathname, search) ?? (pathname === '/' ? 'etkinlik' : 'galeri')} /><h2>{title}</h2>{children}</div>;
+}
 
 let toasts: { id: number; text: string; bad: boolean }[] = [];
 const listeners = new Set<() => void>();

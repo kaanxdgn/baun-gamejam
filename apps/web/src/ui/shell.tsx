@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api, get, queryClient, useMe } from '../lib/api';
 import { Failure, Loading, toast, Toasts } from './parts';
+import { BlokSahne, bolumOf } from './sahne';
 
 type Mode = 'light' | 'dark';
 const stored = (): Mode | null => { try { return localStorage.getItem('tema') as Mode | null; } catch { return null; } };
@@ -12,7 +13,7 @@ export function Shell() {
   const { data: me } = useMe();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation(), bolum = bolumOf(pathname, search);
   const navigate = useNavigate();
   useEffect(() => { document.documentElement.dataset.theme = mode; }, [mode]);
   const main = useRef<HTMLElement>(null), before = useRef(pathname);
@@ -43,7 +44,7 @@ export function Shell() {
           <button className="link" onClick={toggle}>{mode === 'dark' ? 'Açık tema' : 'Koyu tema'}</button>
         </nav>
       </header>
-      <main id="icerik" ref={main} tabIndex={-1}><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
+      <main id="icerik" ref={main} tabIndex={-1} className={bolum ? `bolum bolum-${bolum}` : undefined}>{bolum && <BlokSahne bolum={bolum} />}<Suspense fallback={<Loading />}><Outlet /></Suspense></main>
       <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link> <Link to="/gizlilik">Gizlilik</Link></footer>
       <Toasts />
     </>
