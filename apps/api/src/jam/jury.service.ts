@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Award, AwardKind, awardsSchema, evaluationSchema, EventSettings, JuryGame, JuryGameDetail, JuryProgress, PublicResults, ResultsAdmin, VoteState } from '@gj/shared';
-import type { Selectable } from 'kysely';
+import { type Selectable, sql } from 'kysely';
 import type { z } from 'zod';
 import { type Auth, rolesIn } from '../common/access';
 import { audit } from '../common/audit';
@@ -9,7 +9,6 @@ import { DATABASE, type Database, type Queryable, type Trx } from '../db/databas
 import type { Events } from '../db/types';
 import { readCriteria } from '../events/config.service';
 import { lockActiveEvent } from '../training/access';
-import { deadlineOf } from './access';
 import { evaluationTotals, gameInfos, presented, submissionsOf } from './games.service';
 import { rankGames } from './ranking';
 
@@ -24,9 +23,9 @@ export class JuryService {
   private async juryWindow(db: Queryable, eventId: string) {
     const e = await db.selectFrom('events').selectAll().where('id', '=', eventId).executeTakeFirst();
     if (!e) throw forbidden();
-    const teams = await db.selectFrom('teams').select('id').where('event_id', '=', eventId).execute();
-    let last = e.jam_ends_at?.getTime() ?? Infinity;
-    for (const t of teams) last = Math.max(last, (await deadlineOf(db, t.id))?.getTime() ?? 0);
+    // Takım başına ayrı sorgu yerine en geç son tarih tek sorguda bulunur.
+    const { rows: [{ d }] } = await sql<{ d: Date | null }>`SELECT max(team_deadline(id)) AS d FROM teams WHERE event_id = ${eventId}`.execute(db);
+    const last = Math.max(e.jam_ends_at?.getTime() ?? Infinity, d?.getTime() ?? 0);
     const started = last <= Date.now();
     return { started, open: started && e.status === 'published' && !e.results_finalized_at };
   }

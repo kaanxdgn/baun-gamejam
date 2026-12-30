@@ -88,8 +88,9 @@ export class GamesService {
     return rows.map((r) => ({ text: r.feedback, score: Math.round((totals.find((t) => t.evaluationId === r.id)?.total ?? 0) * 10) / 10 }));
   }
 
-  private inWindow<T>(auth: Auth, eventId: string, teamId: string, fn: (trx: Trx) => Promise<T>) {
-    return this.db.transaction().execute(async (trx) => { const { event } = await lockTeamAsMember(trx, auth, eventId, teamId); await requireOpenWindow(trx, event, teamId); return fn(trx); });
+  /** Etkinlik kilidi paylaşımlıdır: son dakikada bir takımın büyük dosyası diğer takımları bekletmez. Aynı takımın işlemlerini gameOf içindeki oyun kilidi sıraya sokar. */
+  private inWindow<T>(auth: Auth, eventId: string, teamId: string, fn: (trx: Trx) => Promise<T>, shared = true) {
+    return this.db.transaction().execute(async (trx) => { const { event } = await lockTeamAsMember(trx, auth, eventId, teamId, shared); await requireOpenWindow(trx, event, teamId); return fn(trx); });
   }
   private async gameOf(trx: Trx, teamId: string) {
     const g = await trx.selectFrom('games').selectAll().where('team_id', '=', teamId).forUpdate().executeTakeFirst();
@@ -110,9 +111,10 @@ export class GamesService {
         await trx.insertInto('games').values({ ...row, event_id: eventId, team_id: teamId, slug }).execute();
       }
       await audit(trx, { actorId: auth.userId, action: 'game.saved', eventId, entityType: 'team', entityId: teamId, detail: { name: v.name }, ip });
-    });
+    }, false); // Yeni oyunun adresi etkinlikte tekil olmalı; kayıtlar sıraya girer.
   }
-  async setCover(auth: Auth, eventId: string, teamId: string, up: Upload) {
+  async setCover(auth: Auth, eventId: string, teamId: string, file: Upload) {
+    const up = await this.files.encodeImage(file, 1600);
     const old = await this.inWindow(auth, eventId, teamId, async (trx) => {
       const g = await this.gameOf(trx, teamId);
       await this.files.storeImage(trx, up, { ownerId: auth.userId, eventId, purpose: 'game_cover', width: 1600 }, (id) => trx.updateTable('games').set({ cover_file_id: id }).where('id', '=', g.id).execute());
@@ -121,7 +123,8 @@ export class GamesService {
     });
     if (old) await this.files.purge(old);
   }
-  async addScreenshot(auth: Auth, eventId: string, teamId: string, up: Upload) {
+  async addScreenshot(auth: Auth, eventId: string, teamId: string, file: Upload) {
+    const up = await this.files.encodeImage(file, 1600);
     await this.inWindow(auth, eventId, teamId, async (trx) => {
       const g = await this.gameOf(trx, teamId);
       const n = Number((await trx.selectFrom('game_screenshots').select((eb) => eb.fn.countAll<string>().as('n')).where('game_id', '=', g.id).executeTakeFirstOrThrow()).n);
