@@ -230,6 +230,19 @@ test('hesap silme ile kabul aynı anda gelirse kilitlenme olmaz, silinen kişi k
   }
 });
 
+test('hesap silme önce etkinliği kilitler; ters sırayla kilitlenme olamaz', async () => {
+  const e = await openEvent(), a = await applicant(e);
+  let erase!: Promise<Reply>;
+  await t.db.transaction().execute(async (trx) => {
+    await trx.selectFrom('events').select('id').where('id', '=', e).forUpdate().execute();
+    erase = a.client.post('/api/my-data/delete-account', { password: 'mavi kapı uzun yol' });
+    assert.equal(await within(erase, 1000), false);
+    // Silme işlemi beklerken kişi satırını tutmuyor olmalı; tutsaydı kabul işlemi onu, o da kabulü beklerdi.
+    await trx.selectFrom('users').select('id').where('id', '=', a.id).forUpdate().noWait().execute();
+  });
+  assert.equal((await erase).status, 204);
+});
+
 test('sahibinin sildiği fotoğraf, aynı anda gelen moderasyonla geri gelmez', async () => {
   const e = await t.event({ status: 'published' });
   const [org, u] = await Promise.all([member(e, 'organizer'), member(e, 'participant')]);
