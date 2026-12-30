@@ -100,6 +100,7 @@ test('yan tutulan telefonda ana sayfa yazısı konsola ve başlığa binmez, oyu
 });
 
 test('çok uzun ad ve kelime sayfayı yana taşırmaz', async ({ page }) => {
+  test.slow(); // 24 sayfa açılışı
   await login(page, 'organizator');
   const word = 'Muvaffakiyetsizleştiricileştiriveremeyebileceklerimizdenmişsinizcesine', name = `${word} Etkinliği`;
   // Sunucudan gelen adlar uzatılır; kayıtlar değişmez, sonraki testler etkilenmez.

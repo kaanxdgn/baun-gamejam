@@ -30,7 +30,8 @@ test('her bölümün kendi rengi ve sahnesi vardır, ana sayfada yoktur', async 
 
 test('sahne bir kez kurulup durur, hareketi azalt açıkken hiç oynamaz', async ({ page, browser }) => {
   await page.goto('/giris');
-  await expect.poll(() => page.evaluate(moving), { timeout: 8000 }).toBe(0);
+  // Zemindeki parçalar bilerek sürekli düşer (durdurma düğmesi aşağıdaki testte); şerit ise kurulup durur.
+  await expect.poll(() => page.locator('.sahne').evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length), { timeout: 8000 }).toBe(0);
   const ctx = await browser.newContext({ reducedMotion: 'reduce' }), still = await ctx.newPage();
   await still.goto('/giris');
   await expect(still.locator('.sahne')).toBeVisible();
@@ -52,5 +53,23 @@ for (const theme of ['light', 'dark'] as const) test(`telefonda taşmaz ve okunu
   await page.getByRole('button', { name: 'Yarışma', exact: true }).click();
   await page.getByRole('link', { name: 'Takım alanını aç' }).click();
   for (const tab of ['Görevler', 'Devlog', 'Oyun ve teslim', 'Destek']) { await page.getByRole('button', { name: tab, exact: true }).click(); await check(); }
+  await ctx.close();
+});
+
+test('zeminde bloklar düşer; durdur düğmesi ve hareketi azalt durdurur, kart arkadakini göstermez', async ({ page, browser }) => {
+  const falling = () => document.getAnimations().filter((a) => a.playState === 'running' && (a as CSSAnimation).animationName === 'zemin-in').length;
+  await page.goto('/giris');
+  await expect(page.locator('.zemin')).toHaveAttribute('aria-hidden', 'true');
+  expect(await page.evaluate(falling)).toBeGreaterThan(10);
+  expect(await page.locator('.narrow').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(/, 0\.|\/ 0\.|rgba\(0, 0, 0, 0\)/);
+  await page.getByRole('button', { name: 'Arka planı durdur' }).click();
+  await expect.poll(() => page.evaluate(falling)).toBe(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Arka planı hareket ettir' })).toBeVisible();
+  expect(await page.evaluate(falling)).toBe(0);
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' }), still = await ctx.newPage();
+  await still.goto('/giris');
+  await expect(still.locator('.inen').first()).toBeVisible();
+  expect(await still.evaluate(falling)).toBe(0);
   await ctx.close();
 });
