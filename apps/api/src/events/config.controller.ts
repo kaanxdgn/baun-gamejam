@@ -19,7 +19,7 @@ export class EventConfigController {
 
   @EventRoles('organizer') @Put('theme') @HttpCode(204)
   theme(@CurrentAuth() a: Auth, @IdParam('eventId') id: string, @ZBody(themeSchema) b: ThemeInput, @Ip() ip: string) { return this.config.saveTheme(a, id, b, ip); }
-  @EventRoles('organizer') @Post('images/:slot') @HttpCode(204) @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 8 * 1024 * 1024, files: 1 } }))
+  @EventRoles('organizer') @Post('images/:slot') @HttpCode(204) @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 2, fieldSize: 100_000 } }))
   image(@CurrentAuth() a: Auth, @IdParam('eventId') id: string, @Slot() slot: ImageSlot, @UploadedFile() file: Upload | undefined, @Ip() ip: string) {
     if (!file) throw badRequest('validation', 'Bir görsel seç.', { image: 'Bir görsel seç' });
     return this.config.setImage(a, id, slot, file, ip);

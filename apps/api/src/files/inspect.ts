@@ -10,34 +10,61 @@ const EICAR = ['X5O!P%@AP[4\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS-TEST-F
 export function inspectPdf(data: Buffer, field: string) {
   if (!/^%PDF-[12]\.\d/.test(data.subarray(0, 8).toString('latin1')) || !data.subarray(-2048).includes('%%EOF')) throw reject(field, 'Bu dosya geçerli bir PDF değil');
   if (data.includes(EICAR)) throw reject(field, 'Dosya güvenlik kontrolünden geçemedi');
-  const text = visibleStructure(data, field);
-  if (/\/Encrypt\b/.test(text)) throw reject(field, 'Şifreli PDF kabul edilmiyor. Dosyayı açıp "PDF olarak kaydet" ile yeniden kaydet');
-  if (/\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia)\b/.test(text)) throw reject(field, 'PDF içinde çalıştırılabilir içerik veya ek dosya var. Dosyayı açıp "PDF olarak kaydet" ile yeniden kaydet');
+  const names = decodeNames(data);
+  const text = `${visibleStructure(names)} ${objectStreams(data, names, field)}`;
+  // Uzun adlar akışların içinde de aranır: sahte bir "stream" sözcüğüyle tarama dışına itilemezler. Kısa /JS sıkıştırılmış veride rastgele çıkabilir.
+  const all = names.toString('latin1');
+  if (/\/Encrypt\b/.test(text) || /\/Encrypt\b/.test(all)) throw reject(field, 'Şifreli PDF kabul edilmiyor. Dosyayı açıp "PDF olarak kaydet" ile yeniden kaydet');
+  if (/\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia)\b/.test(text) || /\/(JavaScript|Launch|EmbeddedFiles?|RichMedia)\b/.test(all)) throw reject(field, 'PDF içinde çalıştırılabilir içerik veya ek dosya var. Dosyayı açıp "PDF olarak kaydet" ile yeniden kaydet');
 }
 
-/** Akış içerikleri (resim, yazı) atılır; sıkıştırılmış nesne akışları açılıp metne eklenir. /J#61vaScript gibi gizlemeler çözülür. */
-function visibleStructure(data: Buffer, field: string) {
+/** /J#61vaScript gibi gizlemeleri çözer. */
+function decodeNames(data: Buffer) {
+  const hex = (c: number) => (c >= 48 && c <= 57 ? c - 48 : (c | 32) >= 97 && (c | 32) <= 102 ? (c | 32) - 87 : -1);
+  const out = Buffer.allocUnsafe(data.length);
+  let n = 0;
+  for (let i = 0; i < data.length; i++) {
+    const high = data[i] === 35 && i + 2 < data.length ? hex(data[i + 1]) : -1, low = high < 0 ? -1 : hex(data[i + 2]);
+    if (low < 0) out[n++] = data[i]; else { out[n++] = high * 16 + low; i += 2; }
+  }
+  return out.subarray(0, n);
+}
+
+/** Akış içerikleri (resim, yazı) atılır. */
+function visibleStructure(data: Buffer) {
   const parts: string[] = [];
-  let at = 0, budget = 30 * 1024 * 1024;
+  let at = 0;
   for (;;) {
-    const start = data.indexOf('stream', at);
-    if (start < 0) { parts.push(data.toString('latin1', at)); break; }
+    const start = data.indexOf('stream', at), end = start < 0 ? -1 : data.indexOf('endstream', start + 6);
+    if (end < 0) { parts.push(data.toString('latin1', at)); break; }
     parts.push(data.toString('latin1', at, start));
-    const end = data.indexOf('endstream', start + 6);
-    if (end < 0) break;
-    const dict = data.toString('latin1', Math.max(at, start - 600), start);
-    if (/\/ObjStm\b/.test(dict) && /FlateDecode/.test(dict)) {
-      let from = start + 6;
-      while (data[from] === 13 || data[from] === 10) from++;
-      try { const out = inflateSync(data.subarray(from, end), { maxOutputLength: Math.max(1, budget) }); budget -= out.length; parts.push(out.toString('latin1')); }
-      catch { throw reject(field, 'PDF okunamadı. Dosyayı açıp yeniden kaydet'); }
-    }
     at = end + 9;
   }
-  return parts.join(' ').replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+  return parts.join(' ');
 }
 
-const EXECUTABLE = /\.(exe|dll|scr|com|bat|cmd|msi|ps1|vbs|vbe|wsf|hta|lnk|jar|apk|app|dmg|pkg)$/i;
+/** Sıkıştırılmış nesne akışlarını açar. Açılamayan, alışılmadık biçimde kodlanan veya adı gizlenen akış varsa dosya reddedilir. */
+function objectStreams(data: Buffer, names: Buffer, field: string) {
+  const unreadable = () => reject(field, 'PDF okunamadı. Dosyayı açıp yeniden kaydet');
+  const count = (b: Buffer) => { let n = 0; for (let at = b.indexOf('/ObjStm'); at >= 0; at = b.indexOf('/ObjStm', at + 7)) n++; return n; };
+  if (count(names) !== count(data)) throw unreadable();
+  const parts: string[] = [];
+  let budget = 30 * 1024 * 1024, done = 0;
+  for (let at = data.indexOf('/ObjStm'); at >= 0; at = data.indexOf('/ObjStm', at + 7)) {
+    const start = data.indexOf('stream', at);
+    const end = start < 0 || at < done ? -1 : data.indexOf('endstream', start + 6);
+    if (end < 0) throw unreadable();
+    let from = start + 6;
+    while (data[from] === 13 || data[from] === 10) from++;
+    try { const out = inflateSync(data.subarray(from, end), { maxOutputLength: Math.max(1, budget) }); budget -= out.length; parts.push(decodeNames(out).toString('latin1')); }
+    catch { throw unreadable(); }
+    done = end;
+  }
+  return parts.join(' ');
+}
+
+// Windows ad sonundaki nokta ve boşluğu atar: "kur.bat." açılınca "kur.bat" olur.
+const EXECUTABLE = /\.(exe|dll|scr|pif|cpl|com|bat|cmd|msi|ps1|vbs|vbe|jse|wsf|wsh|hta|lnk|jar|apk|app|dmg|pkg)[. ]*$/i;
 const SOURCE_TEXT = /\.(txt|md|json|csv|xml|ya?ml|c|h|cpp|hpp|cs|java|py|js|ts|gd|shader|glsl|hlsl|lua|rs|go|kt|swift|sql)$/i;
 
 /** ZIP'in dosya listesini okur, içini açmaz. Liste okunamıyorsa dosya reddedilir. */
@@ -53,6 +80,8 @@ function zipEntries(data: Buffer): string[] | null {
     names.push(data.toString('utf8', at + 46, at + 46 + n));
     at += 46 + n + data.readUInt16LE(at + 30) + data.readUInt16LE(at + 32);
   }
+  // Sayı gerçekte olduğundan az yazılmışsa kalan dosyalar denetimden kaçardı.
+  if (at + 4 <= data.length && data.readUInt32LE(at) === 0x02014b50) return null;
   return names.length ? names : null;
 }
 
@@ -76,12 +105,12 @@ export function inspectMaterial(data: Buffer, name: string, kind: MaterialKind):
 }
 
 /** Masaüstü oyunu .exe ve .dll içerebilir; betik ve kurulum dosyası içeremez. Dosya sunucuda hiçbir zaman çalıştırılmaz. */
-const LAUNCHERS = /\.(scr|com|bat|cmd|msi|ps1|vbs|vbe|wsf|hta|lnk|reg|jar)$/i;
+const LAUNCHERS = /\.(scr|pif|cpl|com|bat|cmd|msi|ps1|vbs|vbe|jse|wsf|wsh|hta|lnk|reg|jar)[. ]*$/i;
 export function inspectBuild(data: Buffer, html5: boolean) {
   if (data.includes(EICAR)) throw reject('file', 'Dosya güvenlik kontrolünden geçemedi');
   const entries = data.subarray(0, 2).toString('latin1') === 'PK' ? zipEntries(data) : null;
   if (!entries) throw reject('file', 'Oyunu ZIP dosyası olarak yükle');
-  if (entries.some((e) => e.startsWith('/') || e.includes('\\') || e.split('/').includes('..'))) throw reject('file', 'ZIP içinde güvensiz dosya yolu var');
+  if (entries.some((e) => e.startsWith('/') || /^[a-z]:/i.test(e) || e.includes('\\') || e.split('/').includes('..'))) throw reject('file', 'ZIP içinde güvensiz dosya yolu var');
   if (entries.some((e) => LAUNCHERS.test(e))) throw reject('file', 'ZIP içinde betik veya kurulum dosyası olamaz');
   if (html5 && !entries.some((e) => /(^|\/)index\.html$/i.test(e))) throw reject('file', 'Tarayıcıda oynanacak oyunun ZIP dosyasında index.html olmalı');
 }

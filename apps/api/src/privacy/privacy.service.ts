@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type SqlBool, sql } from 'kysely';
 import { type Auth, isAdmin } from '../common/access';
+import { clearPasswordAttempts, requirePasswordAttempt } from '../auth/login-throttle';
 import { audit } from '../common/audit';
 import { verifyPassword } from '../common/crypto';
 import { badRequest, conflict, notFound } from '../common/errors';
@@ -54,7 +55,9 @@ export class PrivacyService {
 
   async eraseSelf(auth: Auth, password: string, ip: string) {
     const u = await this.db.selectFrom('users').select('password_hash').where('id', '=', auth.userId).executeTakeFirstOrThrow();
+    await requirePasswordAttempt(this.db, auth.userId, ip);
     if (!u.password_hash || !(await verifyPassword(u.password_hash, password))) throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { password: 'Şifre hatalı' });
+    await clearPasswordAttempts(this.db, auth.userId, ip);
     if (isAdmin(auth)) throw conflict('is_admin', 'Sistem yöneticisi hesabı silinemez. Önce başka bir yönetici yetkini kaldırmalı.');
     await this.erase(auth.userId, auth.userId, ip);
   }

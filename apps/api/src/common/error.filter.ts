@@ -35,15 +35,19 @@ export class ErrorFilter implements ExceptionFilter {
       return { status, code, message };
     }
     // Express'in gövde okuyucusu kendi hata türünü kullanır.
-    const bodyError = e as { type?: string };
+    const bodyError = e as { type?: string; status?: number };
     if (bodyError?.type === 'entity.too.large') return { status: 413, code: 'too_large', message: 'Gönderilen veri çok büyük.' };
     if (bodyError?.type === 'entity.parse.failed') return { status: 400, code: 'bad_request', message: 'İstek okunamadı.' };
+    // Bilinmeyen karakter seti, bozuk sıkıştırma gibi istemci hataları sunucu hatası sayılmaz.
+    if (bodyError?.status && bodyError.status >= 400 && bodyError.status < 500) return { status: bodyError.status, code: 'bad_request', message: 'İstek okunamadı.' };
     if (isPgError(e)) {
       if (e.code === '23505') return { status: 409, code: 'duplicate', message: 'Bu kayıt zaten var.' };
       if (e.code === '23503') return { status: 409, code: 'in_use', message: 'İlişkili kayıt bulunamadı veya kayıt başka yerde kullanılıyor.' };
       if (e.code === '23001') return { status: 409, code: 'locked', message: 'Bu kayıt kilitli, değiştirilemez.' };
       if (e.constraint === 'quota_full') return { status: 409, code: 'quota_full', message: 'Bu kategoride boş kontenjan kalmadı.' };
       if (e.constraint === 'submission_window') return { status: 409, code: 'deadline_passed', message: 'Teslim süresi doldu.' };
+      // Metin içindeki NUL karakterini PostgreSQL saklayamaz.
+      if (e.code === '22021' || e.code === '22P05') return { status: 400, code: 'invalid', message: 'Metinde geçersiz karakter var.' };
       if (e.code === '23514') return { status: 400, code: 'invalid', message: 'Girilen değerler kurallara uymuyor.' };
       if (e.code === '40P01' || e.code === '40001') return { status: 409, code: 'retry', message: 'Aynı anda başka bir işlem yapıldı. Tekrar dene.' };
     }

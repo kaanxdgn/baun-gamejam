@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { ASSIGNABLE_ROLES, blankToNull, email, httpUrl, pageQuery, phone, type Role } from './common';
 
 export const password = z.string().min(10, 'Şifre en az 10 karakter olmalı').max(128, 'Şifre en fazla 128 karakter olabilir');
-export const fullName = z.string().trim().min(2, 'Adını ve soyadını yaz').max(120);
+/** Ad, e-postalarda geçer: satır sonu ve bağlantı kabul edilmez, yoksa kayıt formuyla başkasına sahte metin gönderilebilirdi. */
+export const fullName = z.string().trim().min(2, 'Adını ve soyadını yaz').max(120).refine((v) => !/[\p{Cc}\p{Zl}\p{Zp}<>@:/\\]|\.[a-z]{2,}/u.test(v), 'Adında satır sonu, bağlantı veya < > @ : / işareti olamaz');
 
 export const registerSchema = z.object({ email, fullName });
 export const loginSchema = z.object({ email, password: z.string().min(1, 'Şifreni yaz').max(128) });

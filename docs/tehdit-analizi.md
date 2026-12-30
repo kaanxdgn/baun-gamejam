@@ -41,7 +41,7 @@ Sunucuya gelen her şey (gövde, adres, başlık, dosya, oyun ZIP'i, GitHub yan�
 
 | No | Tür | Tehdit | Önlem | Test | Kalan risk |
 |---|---|---|---|---|---|
-| T1 | Kimlik taklidi | Şifre deneme | argon2id; 15 dakikada hesap ve IP çiftine 5, hesaba 50, IP'ye 100 deneme. Sayaç şifreden önce artar | auth | Biri hesabı bilerek kilitleyebilir; şifre sıfırlama açık kalır |
+| T1 | Kimlik taklidi | Şifre deneme | argon2id; 15 dakikada hesap ve IP çiftine 5, hesaba 50, IP'ye 100 deneme. Sayaç şifreden önce artar. Açık oturumda mevcut şifreyi soran işlemlerde ayrı sayaç | auth, attacks | Biri hesabı bilerek kilitleyebilir; şifre sıfırlama açık kalır |
 | T2 | Kimlik taklidi | Çerez çalma | `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`; veritabanında yalnızca özet; oturum listesi ve uzaktan kapatma | auth, security | Kişinin bilgisayarına giren kötü yazılım |
 | T3 | Kimlik taklidi | Aktivasyon veya sıfırlama bağlantısının yeniden kullanılması | Süreli, tek kullanımlık; tek `UPDATE` ile harcanır | auth | E-posta hesabı ele geçirilmişse |
 | T4 | Kimlik taklidi | Başka siteden istek (CSRF) | Origin denetimi, CSRF anahtarı, `SameSite` | auth | |
@@ -55,19 +55,20 @@ Sunucuya gelen her şey (gövde, adres, başlık, dosya, oyun ZIP'i, GitHub yan�
 | T12 | Bilgi sızması | Adresteki kimliği değiştirerek başkasının kaydını okuma (IDOR/BOLA) | Kuralı olmayan uç kapalı; her sorgu etkinlik ve sahiplik koşullu | access, security | |
 | T13 | Bilgi sızması | Transkripte doğrudan adresle erişme | Dosya web kökü dışında, rastgele adlı, yetki denetimli | applications | Yetkili organizatör dosyayı indirip dışarı verebilir |
 | T14 | Bilgi sızması | Tema metnini ağ isteğinden okuma | Metin açıklanma anına kadar yanıta konmaz | jam | |
-| T15 | Bilgi sızması | Hesabın var olduğunu öğrenme | Kayıt, giriş ve sıfırlama aynı yanıtı verir | auth | |
+| T15 | Bilgi sızması | Hesabın var olduğunu öğrenme | Kayıt, giriş ve sıfırlama aynı yanıtı verir; sıfırlama en az 200 ms bekler, girişte hesap yokken de özet hesaplanır | auth, attacks | Çok sayıda ölçümle küçük süre farkları aranabilir |
 | T16 | Bilgi sızması | Betik çalıştırma (XSS) | React kaçışı, betik için yalnızca `'self'` izni veren CSP, yalnızca http(s) bağlantı | security, auth | |
-| T17 | Bilgi sızması | Hata mesajından iç yapı öğrenme | İstemciye genel mesaj ve istek numarası | security | |
+| T17 | Bilgi sızması | Hata mesajından iç yapı öğrenme | İstemciye genel mesaj ve istek numarası | security, attacks | |
 | T18 | Bilgi sızması | Fotoğraftaki konum bilgisi | Görsel yeniden kodlanır; videodaki üst veri silinir | social | |
 | T19 | Bilgi sızması | Yedeğin çalınması | Dosya izinleri kısıtlı; şifre ve anahtarlar özet hâlinde | backup | Yedek şifrelenmez; şifreli diskte saklanmalı |
 | T20 | Hizmet kesintisi | Aşırı istek | Kişi ve IP başına sınır; giriş, dosya, oy ve belge doğrulamada daha dar sınır | auth | Dağıtık saldırıyı barındırma sağlayıcısı karşılar |
-| T21 | Hizmet kesintisi | ZIP bombası, dev dosya | Boyut, dosya sayısı ve açılmış boyut sınırı; kota | jam | |
+| T21 | Hizmet kesintisi | ZIP bombası, dev dosya | Boyut, dosya sayısı, form alanı ve açılmış boyut sınırı; kota | jam, attacks | Açılmış oyunlar kotaya sayılmaz |
 | T22 | Hizmet kesintisi | E-posta veya GitHub kesintisi | Kuyruk ve yeniden deneme; zaman aşımı | auth, applications | |
 | T23 | Yetki yükseltme | Zararlı HTML5 oyunun siteye erişmesi | `sandbox` (aynı köken izni yok), ayrı CSP, süreli imzalı adres | jam, uçtan uca | Oyun kendi çerçevesinde sahte bir form çizebilir; oyunun altında uyarı vardır |
-| T24 | Yetki yükseltme | Zararlı dosya yükleme | İçerik imzası denetimi, sunucuda çalıştırmama, `nosniff`, indirme olarak sunma | applications, jam | Çalıştırılabilir oyunlarda virüs taraması yapılmaz |
+| T24 | Yetki yükseltme | Zararlı dosya yükleme | İçerik imzası denetimi, sunucuda çalıştırmama, `nosniff`, indirme olarak sunma | applications, jam, attacks | Çalıştırılabilir oyunlarda virüs taraması yapılmaz |
 | T25 | Yetki yükseltme | GitHub adresiyle iç ağa istek (SSRF) | Yalnızca kullanıcı adı alınır, istek sabit adrese gider | applications | |
 | T26 | Yetki yükseltme | Organizatörün kendi yetkisini artırması | Organizatör rolünü yalnızca sistem yöneticisi verir; kişi kendi hakedişini onaylayamaz | access, training | |
 | T27 | Yetki yükseltme | Zararlı bağımlılık | Kilit dosyası, `npm audit`, her gönderimde otomatik denetim | CI | Henüz bildirilmemiş açık |
+| T28 | Kimlik taklidi | Kayıt formuyla başkasına üniversite adına sahte metin göndertme | Ad alanı satır sonu ve bağlantı kabul etmez; aynı kişiye dakikada en fazla bir hesap e-postası | attacks | |
 
 ## Bilerek kabul edilen riskler
 

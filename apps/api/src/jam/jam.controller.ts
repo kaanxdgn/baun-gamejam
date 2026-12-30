@@ -21,7 +21,7 @@ const TeamViewers = () => EventRoles('organizer', 'instructor', 'assistant_instr
 const BuildViewers = () => EventRoles('organizer', 'participant', 'jury');
 const Participant = () => EventRoles('participant');
 const Organizer = () => EventRoles('organizer');
-const Image = () => UseInterceptors(FileInterceptor('image', { limits: { fileSize: 8 * 1024 * 1024, files: 1 } }));
+const Image = () => UseInterceptors(FileInterceptor('image', { limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 2, fieldSize: 100_000 } }));
 const needImage = (f?: Upload) => { if (!f) throw badRequest('validation', 'Bir görsel seç.', { image: 'Bir görsel seç' }); return f; };
 
 @Controller('events/:eventId')
