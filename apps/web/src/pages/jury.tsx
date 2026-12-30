@@ -15,8 +15,8 @@ export function JuryTab({ id }: { id: string }) {
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
   if (!q.data.started) return <Empty title="Değerlendirme henüz açılmadı"><p>Bütün takımların teslim süresi dolunca oyunlar burada görünür.</p></Empty>;
   if (!q.data.games.length) return <Empty title="Teslim edilmiş oyun yok" />;
-  const left = q.data.games.filter((g) => g.status !== 'submitted').length;
-  return <><p>{left ? `${left} oyun değerlendirmeni bekliyor.` : 'Bütün oyunları değerlendirdin, teşekkürler.'}</p><div className="gallery">{q.data.games.map((g) => <Link key={g.id} to={`/kamp/${id}/juri/${g.id}`} className="game-card">{g.coverUrl ? <img src={g.coverUrl} alt="" loading="lazy" /> : <div className="no-cover" />}<b>{g.name}</b><span>{g.team}</span><span>{STATUS[g.status]}</span></Link>)}</div></>;
+  const left = q.data.games.filter((g) => !g.conflict && g.status !== 'submitted').length;
+  return <><p>{left ? `${left} oyun değerlendirmeni bekliyor.` : 'Bütün oyunları değerlendirdin, teşekkürler.'}</p><div className="gallery">{q.data.games.map((g) => <Link key={g.id} to={`/kamp/${id}/juri/${g.id}`} className="game-card">{g.coverUrl ? <img src={g.coverUrl} alt="" loading="lazy" /> : <div className="no-cover" />}<b>{g.name}</b><span>{g.team}</span><span>{g.conflict ? 'Kendi takımın, değerlendiremezsin' : STATUS[g.status]}</span></Link>)}</div></>;
 }
 
 export function JuryGamePage() {
@@ -54,7 +54,7 @@ function Evaluation({ g, url, reload }: { g: JuryGameDetail; url: string; reload
     await reload(); toast(submit ? 'Değerlendirmen onaylandı' : 'Taslak kaydedildi');
   }
   if (!g.criteria.length) return <p>Organizatör henüz jüri kriterlerini eklemedi.</p>;
-  return <form onSubmit={(e) => { e.preventDefault(); setBusy(true); save(false).catch((x) => setFailure(errorText(x))).finally(() => setBusy(false)); }} noValidate><fieldset disabled={!g.canEdit}><h2>Değerlendirmen: {String(Math.round(total * 10) / 10).replace('.', ',')} / 100</h2>{g.status === 'submitted' ? <p className="banner">Onayladığın değerlendirme değiştirilemez.</p> : !g.canEdit && <p className="banner">Değerlendirme kapandı.</p>}
+  return <form onSubmit={(e) => { e.preventDefault(); setBusy(true); save(false).catch((x) => setFailure(errorText(x))).finally(() => setBusy(false)); }} noValidate><fieldset disabled={!g.canEdit}><h2>Değerlendirmen: {String(Math.round(total * 10) / 10).replace('.', ',')} / 100</h2>{g.status === 'submitted' ? <p className="banner">Onayladığın değerlendirme değiştirilemez.</p> : g.conflict ? <p className="banner">Bu takımda yer aldığın için oyununu değerlendiremezsin.</p> : !g.canEdit && <p className="banner">Değerlendirme kapandı.</p>}
     {g.criteria.map((c) => <Field key={c.id} label={`${c.name} (%${c.weight})`} hint={`${c.minScore} ile ${c.maxScore} arası${c.description && `. ${c.description}`}`} inputMode="decimal" value={scores[c.id]} error={errors[`scores.${c.id}`]} onChange={(e) => setScores((s) => ({ ...s, [c.id]: e.target.value }))} />)}
     <TextArea label="Takıma geri bildirim" hint="Sonuçlar açıklanınca takım adın olmadan görür." rows={5} value={feedback} error={errors.feedback} onChange={(e) => setFeedback(e.target.value)} /><FormError>{failure}</FormError>
     {g.canEdit && <div className="row"><button className="btn" disabled={busy}>Taslağı kaydet</button><button type="button" className="btn btn-main" onClick={() => setAsking(true)}>Değerlendirmeyi onayla</button></div>}</fieldset>

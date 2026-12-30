@@ -30,4 +30,10 @@ export async function requireOpenWindow(trx: Trx, event: { jam_starts_at: Date |
   if (!event.jam_starts_at || !deadline || now < event.jam_starts_at.getTime()) throw conflict('jam_not_started', 'Yarışma henüz başlamadı.');
   if (now >= deadline.getTime()) throw conflict('deadline_passed', 'Teslim süresi doldu, oyun ve sürümler artık değiştirilemez.');
 }
+/** Son tarih, jüri başladıktan sonra veya onaylı oyun yayındayken ileri alınamaz; onaysız sürüm ne jüriye ne ziyaretçiye ulaşır. */
+export async function requireExtendable(trx: Trx, eventId: string, teamId: string | null) {
+  if (await trx.selectFrom('jury_evaluations').select('id').where('event_id', '=', eventId).limit(1).executeTakeFirst()) throw conflict('jury_started', 'Jüri değerlendirmeye başladığı için süre uzatılamaz.');
+  const live = await trx.selectFrom('games').select('name').where('event_id', '=', eventId).where('published_at', 'is not', null).$if(!!teamId, (q) => q.where('team_id', '=', teamId!)).orderBy('name').limit(1).executeTakeFirst();
+  if (live) throw conflict('game_published', `“${live.name}” yayında olduğu için süre uzatılamaz. Önce oyunu yayından kaldır.`);
+}
 export const fileUrl = (id: string | null) => (id ? `/api/public/files/${id}` : null);

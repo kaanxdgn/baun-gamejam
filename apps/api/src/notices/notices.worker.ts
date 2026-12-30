@@ -86,7 +86,7 @@ export class ReminderWorker extends IntervalWorker {
     if (soon(e.results_at, r.jury) && !e.results_finalized_at) {
       const { rows } = await sql<{ id: string; email: string; missing: string }>`
         SELECT u.id, u.email, count(*) AS missing FROM role_assignments r JOIN users u ON u.id = r.user_id AND u.status = 'active' JOIN games g ON g.event_id = r.event_id AND EXISTS (SELECT 1 FROM game_submissions s WHERE s.game_id = g.id)
-        WHERE r.event_id = ${e.id} AND r.role = 'jury' AND NOT EXISTS (SELECT 1 FROM jury_evaluations v WHERE v.game_id = g.id AND v.jury_id = u.id AND v.status = 'submitted') GROUP BY u.id`.execute(this.db);
+        WHERE r.event_id = ${e.id} AND r.role = 'jury' AND NOT EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = g.team_id AND m.user_id = u.id) AND NOT EXISTS (SELECT 1 FROM jury_evaluations v WHERE v.game_id = g.id AND v.jury_id = u.id AND v.status = 'submitted') GROUP BY u.id`.execute(this.db);
       for (const j of rows) add(j, 'reminder_jury', `remind:jury:${e.id}:${e.results_at!.getTime()}`, { sayi: j.missing, son_tarih: formatTr(e.results_at!) });
     }
     if (!mails.length) return 0;

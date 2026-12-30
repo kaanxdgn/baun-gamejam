@@ -4,8 +4,8 @@ interface Entry { id: string; name: string; evaluations: { total: number; parts:
 export interface Ranked { id: string; score: number; rank: number; note: string | null }
 
 const average = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
-/** Kayan nokta gürültüsü iki eşit puanı farklı göstermesin diye dört basamağa yuvarlanır. */
-const round = (n: number) => Math.round(n * 10_000) / 10_000;
+/** Kayan nokta gürültüsü iki eşit puanı farklı göstermesin diye yuvarlanır. Sekiz basamak, küsuratlı ağırlıklardan doğan gerçek farkı silmez. */
+export const round = (n: number) => Math.round(n * 1e8) / 1e8;
 
 /** Nihai puan, onaylı değerlendirmelerin ortalamasıdır. Eşitlikte ağırlığı en yüksek kriterden başlanarak kriter ortalamaları karşılaştırılır; hepsi eşitse sıra paylaşılır. */
 export function rankGames(entries: Entry[], criteria: Criterion[], tieBreak: 'criteria' | 'shared'): Ranked[] {

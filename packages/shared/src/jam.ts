@@ -51,7 +51,7 @@ export interface Task { id: string; title: string; description: string; assignee
 export interface Support { id: string; teamId: string; team: string; subject: string; body: string; author: string; assignee: string | null; status: SupportStatus; resolution: string | null; createdAt: string }
 export interface Submission { id: string; versionNo: number; notes: string; sourceUrl: string | null; downloadUrl: string | null; fileName: string | null; sizeBytes: number | null; html5: 'none' | 'pending' | 'ready' | 'failed'; html5Error: string | null; isFinal: boolean; author: string; submittedAt: string }
 export interface GameInfo { id: string; name: string; description: string; genre: string | null; engine: string | null; technologies: string[]; instructions: string; videoUrl: string | null; coverUrl: string | null; screenshots: { id: string; url: string }[]; published: boolean }
-export interface TeamSpace extends TeamSummary { eventId: string; isMember: boolean; manages: boolean; repoUrl: string | null; creative: { fullName: string; inputs: { label: string; type: InputType; values: string[] }[] }[]; tasks: Task[]; devlogs: { id: string; title: string; body: string; author: string; mine: boolean; createdAt: string }[]; support: Support[]; game: GameInfo | null; submissions: Submission[]; deadline: string | null; open: boolean; feedback: { text: string; score: number }[]; workspace: string | null; equipment: string[] }
+export interface TeamSpace extends TeamSummary { eventId: string; serverNow: string; isMember: boolean; manages: boolean; repoUrl: string | null; creative: { fullName: string; inputs: { label: string; type: InputType; values: string[] }[] }[]; tasks: Task[]; devlogs: { id: string; title: string; body: string; author: string; mine: boolean; createdAt: string }[]; support: Support[]; game: GameInfo | null; submissions: Submission[]; deadline: string | null; open: boolean; feedback: { text: string; score: number }[]; workspace: string | null; equipment: string[] }
 export interface TeamProgress { id: string; name: string; members: number; tasksDone: number; tasksTotal: number; devlogs: number; lastDevlogAt: string | null; openSupport: number; versions: number; finalVersion: number | null; lastSubmissionAt: string | null; deadline: string | null; gameId: string | null; gameName: string | null; published: boolean }
 
 // Oyun ve teslim
@@ -67,9 +67,9 @@ export interface PublicGameDetail extends PublicGame { eventName: string; eventS
 
 // Jüri ve sonuç
 export const evaluationSchema = z.object({ scores: z.record(uuid, z.coerce.number()), feedback: text(5000), submit: z.boolean() });
-export interface JuryGame extends GameInfo { team: string; submission: Submission | null; repoUrl: string | null; playable: boolean; status: 'none' | 'draft' | 'submitted' }
+export interface JuryGame extends GameInfo { team: string; submission: Submission | null; repoUrl: string | null; playable: boolean; status: 'none' | 'draft' | 'submitted'; /** Jüri üyesi bu takımda yer almış; oyunu değerlendiremez. */ conflict: boolean }
 export interface JuryGameDetail extends JuryGame { criteria: Criterion[]; scores: Record<string, number>; feedback: string; canEdit: boolean }
-export interface JuryProgress { jurors: { userId: string; fullName: string; submitted: number; draft: number }[]; games: { id: string; name: string; submitted: number }[]; missing: number; open: boolean }
+export interface JuryProgress { jurors: { userId: string; fullName: string; submitted: number; draft: number; total: number }[]; games: { id: string; name: string; submitted: number }[]; missing: number; open: boolean }
 export const AWARD_KINDS = { overall: 'Genel sıralama', criterion: 'Kriter birincisi', public_vote: 'Halkın favorisi', special: 'Özel ödül' } as const;
 export type AwardKind = keyof typeof AWARD_KINDS;
 export const awardsSchema = z.object({ awards: z.array(z.object({

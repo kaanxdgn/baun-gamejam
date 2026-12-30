@@ -84,8 +84,14 @@ export class EventConfigService {
         ? await trx.selectFrom('application_reviews as r').innerJoin('applications as a', 'a.id', 'r.application_id').select('r.id').where('a.event_id', '=', id).limit(1).executeTakeFirst()
         : await trx.selectFrom('jury_evaluations').select('id').where('event_id', '=', id).limit(1).executeTakeFirst();
       if (used) throw conflict('criteria_in_use', 'Puanlama başladığı için kriterler değiştirilemez.');
+      // Kriter ödülleri kritere bağlıdır; satırlar yenilenirken bağ, kriterin adıyla yeniden kurulur.
+      const linked = scope === 'jury' ? await trx.selectFrom('awards as a').innerJoin('evaluation_criteria as c', 'c.id', 'a.criterion_id').select(['a.id', 'a.name', 'c.name as criterion']).where('a.event_id', '=', id).execute() : [];
+      const lost = linked.find((a) => !criteria.some((c) => c.name === a.criterion));
+      if (lost) throw conflict('criterion_in_award', `“${lost.name}” ödülü “${lost.criterion}” kriterine bağlı. Kriteri silmeden veya adını değiştirmeden önce ödülü kaldır.`);
+      if (linked.length) await trx.updateTable('awards').set({ criterion_id: null }).where('id', 'in', linked.map((a) => a.id)).execute();
       await trx.deleteFrom('evaluation_criteria').where('event_id', '=', id).where('scope', '=', scope).execute();
       await trx.insertInto('evaluation_criteria').values(criteria.map((c, i) => ({ event_id: id, scope, name: c.name, description: c.description, min_score: c.minScore, max_score: c.maxScore, weight: c.weight, sort_order: i }))).execute();
+      for (const a of linked) await trx.updateTable('awards').set((eb) => ({ criterion_id: eb.selectFrom('evaluation_criteria').select('id').where('event_id', '=', id).where('scope', '=', 'jury').where('name', '=', a.criterion) })).where('id', '=', a.id).execute();
     });
   }
 }

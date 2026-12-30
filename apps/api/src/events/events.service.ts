@@ -7,6 +7,7 @@ import { audit } from '../common/audit';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DATABASE, type Database, type Queryable, type Trx } from '../db/database';
 import type { Events, EventThemes } from '../db/types';
+import { requireExtendable } from '../jam/access';
 import { writeFields } from './config.service';
 import { type ArchiveQuery, readRecord, searchArchive } from './record';
 import { slugify } from './slug';
@@ -98,7 +99,7 @@ export class EventsService {
         ...(source && {
           copied_from: source.id, tagline: source.tagline, description: source.description, location: source.location, rules: source.rules,
           contact_email: source.contact_email, contact_phone: source.contact_phone, programmer_quota: source.programmer_quota,
-          designer_quota: source.designer_quota, settings: JSON.stringify(source.settings),
+          designer_quota: source.designer_quota, settings: JSON.stringify(withoutDates(settingsOf(source))),
         }),
       }).returning(['id', 'slug']).executeTakeFirstOrThrow();
       if (source) await this.copyConfiguration(trx, source.id, created.id);
@@ -147,6 +148,7 @@ export class EventsService {
         programmer_quota: v.programmerQuota, designer_quota: v.designerQuota,
       };
       if (e.status === 'published') this.assertPublishable({ ...e, ...next });
+      if (e.jam_ends_at && v.jamEndsAt && Date.parse(v.jamEndsAt) > e.jam_ends_at.getTime()) await requireExtendable(trx, id, null);
       const accepted = await trx.selectFrom('applications').select(['category', (eb) => eb.fn.countAll<string>().as('n')]).where('event_id', '=', id).where('status', '=', 'accepted').groupBy('category').execute();
       for (const a of accepted) {
         const [quota, field] = a.category === 'programmer' ? [v.programmerQuota, 'programmerQuota'] : [v.designerQuota, 'designerQuota'];
@@ -239,6 +241,8 @@ export class EventsService {
   }
 }
 
+/** Kurallar kopyalanır, geçen yılın tarihleri kopyalanmaz; yoksa yaratıcı girdiler yeni etkinlikte baştan kapalı olur. */
+const withoutDates = (s: EventSettings): EventSettings => ({ ...s, creative: { ...s.creative, deadline: null }, voting: { ...s.voting, enabled: false, startsAt: null, endsAt: null } });
 const toDates = (e: Selectable<Events>) => ({
   applicationStartsAt: iso(e.application_starts_at), applicationEndsAt: iso(e.application_ends_at), trainingStartsAt: iso(e.training_starts_at),
   jamStartsAt: iso(e.jam_starts_at), jamEndsAt: iso(e.jam_ends_at), resultsAt: iso(e.results_at),
