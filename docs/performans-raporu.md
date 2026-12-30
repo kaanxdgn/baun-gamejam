@@ -12,6 +12,19 @@
 | Denetim kaydı (200.000 satır) | 107 istek/sn, ortanca 423 ms | 632 istek/sn, ortanca 74 ms | Her sayfa açılışında bütün satırlar sayılıyordu. Sayım 10.000'de durur, ekranda "10.000+" yazar. |
 | Devam raporu | 23 istek/sn, ortanca 2.625 ms | 175 istek/sn, ortanca 278 ms | Bu rapora özel bir değişiklik yapılmadı. Sorgu tek başına 10-14 ms sürüyor; ilk ölçümdeki farkın nedeni ayrıca araştırılmadı. |
 
+### İkinci inceleme (29-30 Aralık 2026)
+
+Bu ölçümler başka işlerin de çalıştığı bir makinede alındı. Süreler yalnızca kendi satırındaki önce ve sonra değerini karşılaştırmak içindir, aşağıdaki güncel ölçüm tablosuyla karşılaştırılmaz.
+
+| Sorun | Önce | Sonra | Yapılan |
+|---|---|---|---|
+| Seçim ön izlemesi | Tek istek yaklaşık 200 ms | yaklaşık 20 ms | `application_scoreboard` görünümü bütün etkinliklerin puanını hesaplıyordu. Sorguya görünümün `event_id` koşulu eklendi. |
+| 30 kişi aynı anda fotoğraf yükler | Diğer sayfalar en çok 2,3 sn bekledi | 0,2 sn | Görsel küçültme Node'un ortak iş parçacıklarını ve veritabanı bağlantılarını dolduruyordu. Aynı anda iki görsel işlenir, işlem veritabanı bağlantısı açılmadan yapılır. |
+| 30 takım aynı anda 20 MB teslim eder (`STORAGE=database`) | 12,0 sn | 7,9 sn | Teslim etkinlik satırını tek başına kilitliyordu. Artık paylaşımlı kilit (`FOR SHARE`) alır, takımlar birbirini beklemez. |
+| Jüri sayfası | Takım başına bir sorgu | Tek sorgu | En geç son tarih tek sorguda bulunur. |
+
+200 adaylık listenin uygulanması (karar, davet ve e-posta kuyruğu) 0,65 saniye sürdü. Bu sürede aynı etkinliği kilitleyen diğer işlemler sırada bekler.
+
 Ziyaretçi sayfaları için ayrıca 10 saniyelik bellek içi önbellek eklendi. Çerezli isteklere uygulanmaz, her yazma isteği önbelleği boşaltır. Değişmeyen yanıt `ETag` ile 304 döner.
 
 ## Güncel ölçüm
@@ -75,5 +88,6 @@ Veri: audit_logs 200.371, media_likes 120.000, notifications 102.079, media_comm
 ## Sınırlar
 
 - Yük üreticisi aynı makinede çalıştığı için sayılar gerçek kapasitenin altındadır; ağ gecikmesi ise ölçülmez.
+- Etkinlik kapağı, takım logosu ve sponsor logosu hâlâ veritabanı işlemi sürerken küçültülür. Bunları az kişi yüklediği için değiştirilmedi.
 - Ücretsiz barındırmada işlemci payı çok daha küçüktür. Oradaki sayılar bu tablodan düşük çıkar.
 - Önbellek sunucu belleğindedir. Birden fazla sunucuda bir kişinin değişikliği diğer sunucuda en geç 10 saniyede görünür.
