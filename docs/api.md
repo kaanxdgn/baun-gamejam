@@ -74,7 +74,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | Uç nokta | İşi | Kim | Girdi |
 |---|---|---|---|
 | `PUT /api/events/:eventId/theme` | Temayı kaydet | Organizatör | colorPrimary: metin; colorAccent: metin; colorSurface: metin; colorText: metin; fontHeading: `bricolage` / `instrument` / `bitter` / `unbounded`; fontBody: `bricolage` / `instrument` / `bitter` / `unbounded`; layout: `countdown` / `about` / `schedule` / `rules` / `instructors` / `organizers` / `sponsors` / `faq` listesi |
-| `POST /api/events/:eventId/images/:slot` | Logo, kapak veya arka plan yükle | Organizatör | Dosya |
+| `POST /api/events/:eventId/images/:slot` | Logo, kapak veya arka plan yükle | Organizatör | Dosya (`image`) |
 | `DELETE /api/events/:eventId/images/:slot` | Görseli kaldır | Organizatör |  |
 | `PUT /api/events/:eventId/faqs` | Sık sorulan soruları kaydet | Organizatör | faqs: nesne listesi |
 | `PUT /api/events/:eventId/settings` | Etkinlik ayarlarını kaydet | Organizatör | visibility: nesne; selection: nesne; creative: nesne; teams: nesne; jury: nesne; voting: nesne; media: nesne; reminders: nesne; attendance: nesne |
@@ -91,8 +91,8 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 |---|---|---|---|
 | `GET /api/my-applications` | Kendi başvurularım | Giriş yapmış herkes |  |
 | `GET /api/events/:eventId/application-form` | Başvuru formu ve varsa kendi başvurum | Giriş yapmış herkes |  |
-| `POST /api/events/:eventId/my-application` | Başvur (transkript PDF) | Giriş yapmış herkes | Dosya. fullName: metin (≤120); phone: metin; studentNo: metin; facultyId: kimlik; departmentId: kimlik; classYear: tam sayı; gpa: sayı; category: `programmer` / `designer`; answers: nesne |
-| `PUT /api/events/:eventId/my-application` | Süre içinde başvuruyu güncelle | Giriş yapmış herkes | Dosya. fullName: metin (≤120); phone: metin; studentNo: metin; facultyId: kimlik; departmentId: kimlik; classYear: tam sayı; gpa: sayı; category: `programmer` / `designer`; answers: nesne |
+| `POST /api/events/:eventId/my-application` | Başvur (transkript PDF) | Giriş yapmış herkes | Dosya (`transcript`). fullName: metin (≤120); phone: metin; studentNo: metin; facultyId: kimlik; departmentId: kimlik; classYear: tam sayı; gpa: sayı; category: `programmer` / `designer`; answers: nesne |
+| `PUT /api/events/:eventId/my-application` | Süre içinde başvuruyu güncelle | Giriş yapmış herkes | Dosya (`transcript`). fullName: metin (≤120); phone: metin; studentNo: metin; facultyId: kimlik; departmentId: kimlik; classYear: tam sayı; gpa: sayı; category: `programmer` / `designer`; answers: nesne |
 | `DELETE /api/events/:eventId/my-application` | Başvuruyu geri çek | Giriş yapmış herkes |  |
 | `GET /api/events/:eventId/my-application/transcript` | Kendi transkriptimi indir | Giriş yapmış herkes |  |
 | `POST /api/events/:eventId/my-invitation` | Daveti onayla veya reddet | Giriş yapmış herkes | accept: evet/hayır |
@@ -127,7 +127,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `GET /api/events/:eventId/trainings/:trainingId` | Eğitim, materyaller, sorular | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı |  |
 | `PATCH /api/events/:eventId/trainings/:trainingId` | Eğitimi güncelle, katılımcılara bildir | Organizatör | title: metin (≤200); description: metin (≤10000); location: metin (≤200); startsAt: tarih-saat; endsAt: tarih-saat; staff: nesne listesi; version: tam sayı |
 | `POST /api/events/:eventId/trainings/:trainingId/cancel` | Eğitimi iptal et | Organizatör |  |
-| `POST /api/events/:eventId/trainings/:trainingId/materials` | Materyal ekle | Organizatör, Eğitmen, Yardımcı eğitmen | Dosya. kind: `note` / `slides` / `pdf` / `source` / `video` / `link`; title: metin (≤200); body: metin (≤20000) veya boş; url: bağlantı (≤500) veya boş |
+| `POST /api/events/:eventId/trainings/:trainingId/materials` | Materyal ekle | Organizatör, Eğitmen, Yardımcı eğitmen | Dosya (`file`). kind: `note` / `slides` / `pdf` / `source` / `video` / `link`; title: metin (≤200); body: metin (≤20000) veya boş; url: bağlantı (≤500) veya boş |
 | `DELETE /api/events/:eventId/trainings/:trainingId/materials/:materialId` | Materyali sil | Organizatör, Eğitmen, Yardımcı eğitmen |  |
 | `GET /api/events/:eventId/trainings/:trainingId/materials/:materialId/file` | Materyal dosyasını indir | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı |  |
 | `POST /api/events/:eventId/trainings/:trainingId/questions` | Soru sor | Katılımcı | body: metin (≤3000) |
@@ -191,7 +191,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 |---|---|---|---|
 | `GET /api/events/:eventId/teams/:teamId` | Takım alanının tamamı | Organizatör, Eğitmen, Yardımcı eğitmen, Katılımcı |  |
 | `PATCH /api/events/:eventId/teams/:teamId` | Takım bilgilerini güncelle | Katılımcı | name: metin (≤60); profile: metin (≤1000); repoUrl: bağlantı (≤500) veya boş |
-| `POST /api/events/:eventId/teams/:teamId/logo` | Logo yükle | Katılımcı | Dosya |
+| `POST /api/events/:eventId/teams/:teamId/logo` | Logo yükle | Katılımcı | Dosya (`image`) |
 | `PUT /api/events/:eventId/teams/:teamId/members/:memberId` | Üyenin görev tanımı | Katılımcı | duty: metin (≤120) veya boş |
 | `POST /api/events/:eventId/teams/:teamId/tasks` | Görev ekle | Katılımcı | title: metin (≤200); description: metin (≤2000); assigneeId: kimlik veya boş; status: `todo` / `doing` / `done` |
 | `PUT /api/events/:eventId/teams/:teamId/tasks/:taskId` | Görevi güncelle | Katılımcı | title: metin (≤200); description: metin (≤2000); assigneeId: kimlik veya boş; status: `todo` / `doing` / `done` |
@@ -200,10 +200,10 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `DELETE /api/events/:eventId/teams/:teamId/devlogs/:devlogId` | Kendi devlogunu sil | Katılımcı |  |
 | `POST /api/events/:eventId/teams/:teamId/support` | Destek iste | Katılımcı | subject: metin (≤150); body: metin (≤3000) |
 | `PUT /api/events/:eventId/teams/:teamId/game` | Oyun bilgilerini kaydet | Katılımcı | name: metin (≤120); description: metin (≤5000); genre: metin (≤80) veya boş; engine: metin (≤80) veya boş; technologies: metin (≤40) listesi; instructions: metin (≤3000); videoUrl: bağlantı (≤500) veya boş |
-| `POST /api/events/:eventId/teams/:teamId/game/cover` | Kapak yükle | Katılımcı | Dosya |
-| `POST /api/events/:eventId/teams/:teamId/game/screenshots` | Ekran görüntüsü ekle | Katılımcı | Dosya |
+| `POST /api/events/:eventId/teams/:teamId/game/cover` | Kapak yükle | Katılımcı | Dosya (`image`) |
+| `POST /api/events/:eventId/teams/:teamId/game/screenshots` | Ekran görüntüsü ekle | Katılımcı | Dosya (`image`) |
 | `DELETE /api/events/:eventId/teams/:teamId/game/screenshots/:fileId` | Ekran görüntüsünü sil | Katılımcı |  |
-| `POST /api/events/:eventId/teams/:teamId/submissions` | Yeni sürüm teslim et (ZIP veya bağlantı) | Katılımcı | Dosya. notes: metin (≤3000); sourceUrl: bağlantı (≤500) veya boş; downloadUrl: bağlantı (≤500) veya boş; html5: evet/hayır |
+| `POST /api/events/:eventId/teams/:teamId/submissions` | Yeni sürüm teslim et (ZIP veya bağlantı) | Katılımcı | Dosya (`file`). notes: metin (≤3000); sourceUrl: bağlantı (≤500) veya boş; downloadUrl: bağlantı (≤500) veya boş; html5: evet/hayır |
 | `POST /api/events/:eventId/teams/:teamId/submissions/:submissionId/final` | Jüriye gidecek sürümü seç | Katılımcı |  |
 
 ## Oyunlar ve oylama
@@ -261,7 +261,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `GET /api/public/media/:postId/file` | Fotoğraf veya video (aralık isteği destekler) | Herkes |  |
 | `GET /api/public/media/:postId/thumb` | Küçük görsel | Herkes |  |
 | `POST /api/media/:postId/report` | Uygunsuz içeriği bildir | Giriş yapmış herkes | reason: metin (≤500) |
-| `POST /api/events/:eventId/media` | Fotoğraf veya video paylaş | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı | Dosya. caption: metin (≤500); albumId: kimlik veya boş; isPublic: evet/hayır; users: kimlik listesi; teams: kimlik listesi |
+| `POST /api/events/:eventId/media` | Fotoğraf veya video paylaş | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı | Dosya (`file`). caption: metin (≤500); albumId: kimlik veya boş; isPublic: evet/hayır; users: kimlik listesi; teams: kimlik listesi |
 | `GET /api/events/:eventId/media-tags` | Etiketlenebilecek kişi ve takımlar | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı |  |
 | `PUT /api/events/:eventId/media/:postId` | Paylaşımı düzenle | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı | caption: metin (≤500); albumId: kimlik veya boş; isPublic: evet/hayır; users: kimlik listesi; teams: kimlik listesi |
 | `DELETE /api/events/:eventId/media/:postId` | Paylaşımı sil | Organizatör, Eğitmen, Yardımcı eğitmen, Jüri, Katılımcı |  |
@@ -299,7 +299,7 @@ Bu dosya `npm run docs:api` ile koddan üretilir, elle düzenlenmez. 224 uç nok
 | `POST /api/events/:eventId/sponsors` | Sponsor ekle | Organizatör | name: metin (≤120); website: bağlantı (≤500) veya boş; tier: metin (≤60); cash: sayı; inKind: metin (≤500) |
 | `PUT /api/events/:eventId/sponsors/:sponsorId` | Sponsoru güncelle | Organizatör | name: metin (≤120); website: bağlantı (≤500) veya boş; tier: metin (≤60); cash: sayı; inKind: metin (≤500) |
 | `DELETE /api/events/:eventId/sponsors/:sponsorId` | Sponsoru sil | Organizatör |  |
-| `POST /api/events/:eventId/sponsors/:sponsorId/logo` | Sponsor logosu yükle | Organizatör | Dosya |
+| `POST /api/events/:eventId/sponsors/:sponsorId/logo` | Sponsor logosu yükle | Organizatör | Dosya (`image`) |
 | `GET /api/events/:eventId/budget` | Bütçe, eğitmen maliyeti dahil | Organizatör |  |
 | `POST /api/events/:eventId/budget-categories` | Harcama kategorisi ekle | Organizatör | name: metin (≤80); planned: sayı |
 | `PUT /api/events/:eventId/budget-categories/:categoryId` | Kategoriyi güncelle | Organizatör | name: metin (≤80); planned: sayı |

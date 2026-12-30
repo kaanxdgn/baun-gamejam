@@ -4,8 +4,11 @@
 kurulu
 cd "$KOK" || exit 1
 [ -z "$(git status --porcelain --untracked-files=no)" ] || dur "Sunucudaki kod elle değiştirilmiş. Değişikliği bilgisayarında yapıp GitHub'a gönder. Bakmak için: git status"
-adim "Yedek alınıyor"
-bash deploy/yedekle.sh
+if [ "${YEDEKSIZ:-0}" = 1 ]; then uyari "Yedek alınmadan güncelleniyor."
+else
+  adim "Yedek alınıyor"
+  bash deploy/yedekle.sh || dur "Yedek alınamadı, site değişmedi. Site çöktüğü için alınamıyorsa yedeksiz güncelle: YEDEKSIZ=1 bash deploy/guncelle.sh"
+fi
 eski="$(git rev-parse HEAD)"
 adim "Yeni sürüm indiriliyor"
 git pull --ff-only

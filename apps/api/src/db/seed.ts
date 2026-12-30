@@ -10,6 +10,7 @@ import { API_ROOT, type Config, loadEnvFile } from '../config';
 import { notify } from '../mail/notices';
 import { readCriteria, writeFields } from '../events/config.service';
 import { createDatabase, type Database, type Trx } from './database';
+import { explainDb } from './explain';
 import { buildTeams } from '../jam/team-builder';
 import { evaluationTotals } from '../jam/games.service';
 import { rankGames } from '../jam/ranking';
@@ -359,5 +360,5 @@ if (require.main === module) {
   if (password.length < 10) { console.error('SEED_PASSWORD en az 10 karakter olmalı.'); process.exit(1); }
   seed(process.env.DATABASE_URL!, password).then(
     () => console.log(`Örnek veri eklendi. Hesaplar: ${Object.keys(PEOPLE).map((p) => `${p}@example.com`).join(', ')}, ogrenci1-16@ogrenci.example.com, kampci1-23@ogrenci.example.com. Şifre: .env içindeki SEED_PASSWORD.`),
-    (e) => { console.error(e.message); process.exit(1); });
+    (e) => { console.error(explainDb(e)); process.exit(1); });
 }

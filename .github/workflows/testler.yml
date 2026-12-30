@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Sunucu betiklerini denetle
+        run: shellcheck -x -P SCRIPTDIR -S warning deploy/*.sh
       - name: Geçici ayarlar
         run: |
           umask 077

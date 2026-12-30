@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
+import { API_ROOT } from '../src/config';
 import { samplePdf } from '../src/db/sample-pdf';
 import { FilesService } from '../src/files/files.service';
-import { backup } from '../src/tools/backup';
+import { backup, givenPath } from '../src/tools/backup';
 import { restore } from '../src/tools/restore';
 import { startApp, type TestApp } from './helpers';
 
@@ -42,4 +43,28 @@ test('yedek boş veritabanına geri yüklenir; satırlar, dosyalar ve kilitler a
   writeFileSync(join(dir, 'veritabani.dump'), 'bozuk');
   await assert.rejects(restore(dir, copy), /bozulmuş/);
   rmSync(dir, { recursive: true });
+});
+
+test('yedek alınırken siteye yazılsa da satır sayıları döküme uyar', { skip }, async () => {
+  const c = new Client({ connectionString: url }), dir = mkdtempSync(join(tmpdir(), 'gj-yaris-'));
+  await c.connect();
+  await admin(`DROP DATABASE IF EXISTS "${name}"`); await admin(`CREATE DATABASE "${name}"`);
+  const kept = process.env.UPLOAD_DIR;
+  // pg_dump çalışırken bu süreç bekler; bu yüzden ayrı bir süreç, durdurulana kadar satır ekler.
+  const writer = spawn(process.execPath, ['-e', `const c = new (require('pg').Client)(process.env.DATABASE_URL); c.connect().then(async () => { for (;;) await c.query("INSERT INTO audit_logs (action) VALUES ('yaris')"); })`], { cwd: API_ROOT, stdio: 'ignore' });
+  const done = new Promise((r) => writer.on('exit', r));
+  try {
+    for (let n = 0; n < 100 && !Number((await c.query("SELECT count(*) AS n FROM audit_logs WHERE action = 'yaris'")).rows[0].n); n++) await new Promise((r) => setTimeout(r, 20));
+    const b = await backup(url, dir);
+    assert.equal(writer.exitCode, null, 'yazma yedek bitene kadar sürmeliydi');
+    process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'gj-geri-'));
+    await restore(b.dir, copy);
+  } finally { process.env.UPLOAD_DIR = kept; writer.kill(); await done; await c.end(); rmSync(dir, { recursive: true }); }
+});
+
+test('göreli klasör yolu komutun verildiği yere göre okunur; yedek olmayan klasör açıkça söylenir', async () => {
+  const kept = process.env.INIT_CWD;
+  process.env.INIT_CWD = '/proje';
+  try { assert.equal(givenPath('yedekler/a'), '/proje/yedekler/a'); assert.equal(givenPath('/baska/a'), '/baska/a'); } finally { if (kept === undefined) delete process.env.INIT_CWD; else process.env.INIT_CWD = kept; }
+  await assert.rejects(restore(join(tmpdir(), 'olmayan-yedek'), copy), /Burada yedek yok/);
 });

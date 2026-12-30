@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { ROLE_LABELS } from '@gj/shared';
@@ -51,6 +51,9 @@ function schemas(r: RouteInfo) {
 const kindOf = (s: Json): string => (s.enum ? s.enum.map((x: unknown) => `\`${x}\``).join(' / ') : s.const !== undefined ? `\`${s.const}\`` : s.anyOf ? s.anyOf.map(kindOf).join(' veya ') : s.type === 'array' ? `${kindOf(s.items ?? {})} listesi` : s.type === 'object' ? 'nesne' : s.format === 'uuid' ? 'kimlik' : s.format === 'date-time' ? 'tarih-saat' : s.format === 'date' ? 'tarih' : s.format === 'uri' ? 'bağlantı' : ({ string: 'metin', integer: 'tam sayı', number: 'sayı', boolean: 'evet/hayır', null: 'boş' } as Json)[s.type] ?? 'değer') + (s.maxLength ? ` (≤${s.maxLength})` : '');
 const fields = (s?: Json) => (s?.properties ? Object.entries(s.properties as Record<string, Json>).map(([k, v]) => `${k}: ${kindOf(v)}`).join('; ') : '');
 
+/** Dosyanın form alanı: başvuruda transkript, bilgisiz yüklenen görsellerde image, diğerlerinde file. Denetleyicilerle uyuştuğunu docs.test.ts denetler. */
+const fileField = (controller: string, hasData: boolean) => (controller === 'Applicant' ? 'transcript' : hasData ? 'file' : 'image');
+
 function main() {
   const routes = listRoutes(), paths: Json = {}, lines: string[] = [];
   let group = '';
@@ -59,18 +62,18 @@ function main() {
     if (!summary) throw new Error(`API açıklaması eksik: ${r.handler}`);
     const s = schemas(r), path = r.path.replace(/:(\w+)/g, '{$1}');
     if (c !== group) { group = c; lines.push('', `## ${TITLES[c]}`, '', '| Uç nokta | İşi | Kim | Girdi |', '|---|---|---|---|'); }
-    const input = [s.query && `Sorgu: ${fields(s.query)}`, s.multipart && 'Dosya', s.body && fields(s.body)].filter(Boolean).join('. ');
+    const input = [s.query && `Sorgu: ${fields(s.query)}`, s.multipart && `Dosya (\`${fileField(c, !!s.body)}\`)`, s.body && fields(s.body)].filter(Boolean).join('. ');
     lines.push(`| \`${r.method} ${r.path}\` | ${summary} | ${access(r.rule)} | ${input.replaceAll('|', '\\|')} |`);
     const strip = ({ $schema: _, ...x }: Json) => x;
     (paths[path] ??= {})[r.method.toLowerCase()] = {
       tags: [TITLES[c]], summary, operationId: `${c}_${m}`, description: `Erişim: ${access(r.rule)}`,
       parameters: [...[...r.path.matchAll(/:(\w+)/g)].map((x) => ({ name: x[1], in: 'path', required: true, schema: { type: 'string' } })), ...(s.query?.properties ? Object.entries(s.query.properties as Json).map(([name, schema]) => ({ name, in: 'query', required: false, schema })) : [])],
-      ...((s.body || s.multipart) && { requestBody: { content: s.multipart ? { 'multipart/form-data': { schema: { type: 'object', properties: { ...(s.body && { data: { type: 'string', description: 'Aşağıdaki şemaya uyan JSON metni', contentSchema: strip(s.body) } }), file: { type: 'string', format: 'binary' } } } } } : { 'application/json': { schema: strip(s.body!) } } } }),
+      ...((s.body || s.multipart) && { requestBody: { content: s.multipart ? { 'multipart/form-data': { schema: { type: 'object', properties: { ...(s.body && { data: { type: 'string', description: 'Aşağıdaki şemaya uyan JSON metni', contentSchema: strip(s.body) } }), [fileField(c, !!s.body)]: { type: 'string', format: 'binary' } } } } } : { 'application/json': { schema: strip(s.body!) } } } }),
       responses: { '2XX': { description: 'Başarılı' }, ...(r.rule?.kind !== 'public' && { 401: { $ref: '#/components/responses/Error' }, 403: { $ref: '#/components/responses/Error' } }), 400: { $ref: '#/components/responses/Error' }, 404: { $ref: '#/components/responses/Error' }, 409: { $ref: '#/components/responses/Error' }, 429: { $ref: '#/components/responses/Error' } },
       ...(r.rule?.kind !== 'public' && { security: [{ session: [], ...(r.method !== 'GET' && { csrf: [] }) }] }),
     };
   }
-  const openapi = { openapi: '3.1.0', info: { title: 'BAÜN Game Jam API', version: '1.0.0' }, servers: [{ url: '/' }], paths, components: {
+  const openapi = { openapi: '3.1.0', info: { title: 'BAÜN Game Jam API', version: JSON.parse(readFileSync(resolve(API_ROOT, '../../package.json'), 'utf8')).version }, servers: [{ url: '/' }], paths, components: {
     securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: '__Host-session' }, csrf: { type: 'apiKey', in: 'header', name: 'x-csrf-token' } },
     responses: { Error: { description: 'Hata', content: { 'application/json': { schema: { type: 'object', properties: { error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' }, fields: { type: 'object', additionalProperties: { type: 'string' } }, requestId: { type: 'string' } } } } } } } } },
   } };
