@@ -11,7 +11,7 @@ import { readCriteria } from '../events/config.service';
 import { lockActiveEvent } from '../training/access';
 import { deadlineOf } from './access';
 import { evaluationTotals, gameInfos, presented, submissionsOf } from './games.service';
-import { rankGames } from './ranking';
+import { rankGames, round } from './ranking';
 
 const invalid = (fields: Record<string, string>) => badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', fields);
 const settingsOf = (e: Pick<Selectable<Events>, 'settings'>) => e.settings as unknown as EventSettings;
@@ -38,10 +38,10 @@ export class JuryService {
     const { started } = await this.juryWindow(this.db, eventId);
     if (!started) return { started, games: [] };
     const rows = await this.entries(this.db, eventId);
-    const [infos, subs, mine] = await Promise.all([gameInfos(this.db, rows), submissionsOf(this.db, rows.map((r) => r.id)), this.db.selectFrom('jury_evaluations').select(['game_id', 'status']).where('event_id', '=', eventId).where('jury_id', '=', auth.userId).execute()]);
+    const [infos, subs, mine, own] = await Promise.all([gameInfos(this.db, rows), submissionsOf(this.db, rows.map((r) => r.id)), this.db.selectFrom('jury_evaluations').select(['game_id', 'status']).where('event_id', '=', eventId).where('jury_id', '=', auth.userId).execute(), this.memberships(this.db, eventId)]);
     return { started, games: rows.map((r, i) => {
       const s = presented(subs.filter((x) => x.gameId === r.id));
-      return { ...infos[i], team: r.team, repoUrl: r.repo_url, submission: s ?? null, playable: s?.html5 === 'ready', status: mine.find((m) => m.game_id === r.id)?.status ?? 'none' };
+      return { ...infos[i], team: r.team, repoUrl: r.repo_url, submission: s ?? null, playable: s?.html5 === 'ready', status: mine.find((m) => m.game_id === r.id)?.status ?? 'none', conflict: own(auth.userId, r.team_id) };
     }) };
   }
   async detail(auth: Auth, eventId: string, gameId: string): Promise<JuryGameDetail> {
@@ -49,7 +49,12 @@ export class JuryService {
     if (!game) throw notFound('Oyun bulunamadı veya değerlendirmeye henüz açılmadı.');
     const [{ open }, criteria, mine] = await Promise.all([this.juryWindow(this.db, eventId), readCriteria(this.db, eventId, 'jury'), this.db.selectFrom('jury_evaluations').selectAll().where('game_id', '=', gameId).where('jury_id', '=', auth.userId).executeTakeFirst()]);
     const scores = mine ? await this.db.selectFrom('jury_scores').select(['criterion_id', 'score']).where('evaluation_id', '=', mine.id).execute() : [];
-    return { ...game, criteria, scores: Object.fromEntries(scores.map((s) => [s.criterion_id, Number(s.score)])), feedback: mine?.feedback ?? '', canEdit: open && mine?.status !== 'submitted' };
+    return { ...game, criteria, scores: Object.fromEntries(scores.map((s) => [s.criterion_id, Number(s.score)])), feedback: mine?.feedback ?? '', canEdit: open && !game.conflict && mine?.status !== 'submitted' };
+  }
+  /** Takımdan ayrılmış olsa bile eski üye, o takımın oyununda taraf sayılır. */
+  private async memberships(db: Queryable, eventId: string) {
+    const set = new Set((await db.selectFrom('team_members').select(['user_id', 'team_id']).where('event_id', '=', eventId).execute()).map((m) => `${m.user_id}:${m.team_id}`));
+    return (userId: string, teamId: string) => set.has(`${userId}:${teamId}`);
   }
 
   /** Kayıt her zaman oturumdaki jüri üyesine yazılır; istekte jüri kimliği alınmaz. */
@@ -83,12 +88,14 @@ export class JuryService {
     const games = await this.entries(db, eventId);
     const evals = await db.selectFrom('jury_evaluations').select(['game_id', 'jury_id', 'status']).where('event_id', '=', eventId).execute();
     const done = (g: string, j: string) => evals.some((e) => e.game_id === g && e.jury_id === j && e.status === 'submitted');
-    return { jurors, games, evals, missing: jurors.reduce((n, j) => n + games.filter((g) => !done(g.id, j.id)).length, 0) };
+    const own = await this.memberships(db, eventId);
+    const assigned = (j: string) => games.filter((g) => !own(j, g.team_id));
+    return { jurors, games, evals, assigned, missing: jurors.reduce((n, j) => n + assigned(j.id).filter((g) => !done(g.id, j.id)).length, 0) };
   }
   async progress(eventId: string): Promise<JuryProgress> {
-    const [{ jurors, games, evals, missing }, { open }] = await Promise.all([this.coverage(this.db, eventId), this.juryWindow(this.db, eventId)]);
+    const [{ jurors, games, evals, assigned, missing }, { open }] = await Promise.all([this.coverage(this.db, eventId), this.juryWindow(this.db, eventId)]);
     const count = (f: (e: (typeof evals)[number]) => boolean) => evals.filter(f).length;
-    return { open, missing, jurors: jurors.map((j) => ({ userId: j.id, fullName: j.full_name, submitted: count((e) => e.jury_id === j.id && e.status === 'submitted'), draft: count((e) => e.jury_id === j.id && e.status === 'draft') })), games: games.map((g) => ({ id: g.id, name: g.name, submitted: count((e) => e.game_id === g.id && e.status === 'submitted') })) };
+    return { open, missing, jurors: jurors.map((j) => ({ userId: j.id, fullName: j.full_name, submitted: count((e) => e.jury_id === j.id && e.status === 'submitted'), draft: count((e) => e.jury_id === j.id && e.status === 'draft'), total: assigned(j.id).length })), games: games.map((g) => ({ id: g.id, name: g.name, submitted: count((e) => e.game_id === g.id && e.status === 'submitted') })) };
   }
 
   // ---- Sonuçlar ----
@@ -116,16 +123,19 @@ export class JuryService {
       const { games, missing } = await this.coverage(trx, eventId);
       if (!games.length) throw conflict('no_games', 'Teslim edilmiş oyun yok.');
       if (missing && !allowMissing) throw conflict('missing_evaluations', `${missing} jüri değerlendirmesi eksik.`);
-      const criteria = await readCriteria(trx, eventId, 'jury');
-      const totals = await evaluationTotals(trx, { eventId });
-      const bare = games.find((g) => !totals.some((t) => t.gameId === g.id));
-      if (bare) throw conflict('missing_evaluations', `“${bare.name}” için hiç onaylı değerlendirme yok.`);
-      const ranked = rankGames(games.map((g) => ({ id: g.id, name: g.name, evaluations: totals.filter((t) => t.gameId === g.id) })), criteria, settingsOf(e).jury.tieBreak);
+      const ranked = await this.rank(trx, e, games);
       await trx.deleteFrom('game_results').where('event_id', '=', eventId).execute();
       await trx.insertInto('game_results').values(ranked.map((r) => ({ game_id: r.id, event_id: eventId, final_score: r.score, rank: r.rank, tie_break_note: r.note, calculated_at: new Date() }))).execute();
       await this.assignWinners(trx, eventId);
       await audit(trx, { actorId: auth.userId, action: 'results.calculated', eventId, entityType: 'event', entityId: eventId, detail: { games: ranked.length, missing }, ip });
     });
+  }
+  private async rank(trx: Trx, e: Selectable<Events>, games: { id: string; name: string }[]) {
+    const criteria = await readCriteria(trx, e.id, 'jury');
+    const totals = await evaluationTotals(trx, { eventId: e.id });
+    const bare = games.find((g) => !totals.some((t) => t.gameId === g.id));
+    if (bare) throw conflict('missing_evaluations', `“${bare.name}” için hiç onaylı değerlendirme yok.`);
+    return rankGames(games.map((g) => ({ id: g.id, name: g.name, evaluations: totals.filter((t) => t.gameId === g.id) })), criteria, settingsOf(e).jury.tieBreak);
   }
   /** Sırayı paylaşan oyunlarda ödül, listede önce gelene yazılır; paylaşım sonuç notunda görünür. */
   private async assignWinners(trx: Trx, eventId: string) {
@@ -133,7 +143,7 @@ export class JuryService {
     const order = (await trx.selectFrom('game_results as r').innerJoin('games as g', 'g.id', 'r.game_id').select('r.game_id').where('r.event_id', '=', eventId).orderBy('r.rank').orderBy('g.name').execute()).map((r) => r.game_id);
     const totals = await evaluationTotals(trx, { eventId });
     const votes = (await this.votes(trx, eventId)).filter((v) => v.votes > 0);
-    const average = (g: string, c: string) => { const l = totals.filter((t) => t.gameId === g); return l.length ? l.reduce((s, t) => s + (t.parts[c] ?? 0), 0) / l.length : 0; };
+    const average = (g: string, c: string) => { const l = totals.filter((t) => t.gameId === g); return l.length ? round(l.reduce((s, t) => s + (t.parts[c] ?? 0), 0) / l.length) : 0; };
     for (const a of awards) {
       if (a.kind === 'special') continue;
       const winner = a.kind === 'overall' ? order[a.place! - 1] : a.kind === 'criterion' ? [...order].sort((x, y) => average(y, a.criterion_id!) - average(x, a.criterion_id!))[0] : votes.sort((x, y) => y.votes - x.votes || order.indexOf(x.gameId) - order.indexOf(y.gameId))[0]?.gameId;
@@ -153,6 +163,10 @@ export class JuryService {
       const calc = await trx.selectFrom('game_results').select('calculated_at').where('event_id', '=', eventId).limit(1).executeTakeFirst();
       if (!calc) throw conflict('not_calculated', 'Önce sonuçları hesapla.');
       if (await trx.selectFrom('jury_evaluations').select('id').where('event_id', '=', eventId).where('submitted_at', '>', calc.calculated_at).limit(1).executeTakeFirst()) throw conflict('stale', 'Hesaplamadan sonra yeni değerlendirme geldi. Sonuçları yeniden hesapla.');
+      // Hesaplamadan sonra eşitlik kuralı değiştiyse kayıtlı sıralama artık geçerli değildir.
+      const saved = await trx.selectFrom('game_results').select(['game_id', 'rank']).where('event_id', '=', eventId).execute();
+      const fresh = await this.rank(trx, e, await this.entries(trx, eventId));
+      if (fresh.length !== saved.length || fresh.some((r) => saved.find((s) => s.game_id === r.id)?.rank !== r.rank)) throw conflict('stale', 'Hesaplamadan sonra eşitlik kuralı değişti. Sonuçları yeniden hesapla.');
       const v = settingsOf(e).voting;
       if (v.enabled && v.endsAt && Date.parse(v.endsAt) > Date.now()) throw conflict('voting_open', 'Halk oylaması bitmeden sonuçlar kesinleştirilemez.');
       await this.assignWinners(trx, eventId);

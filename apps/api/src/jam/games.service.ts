@@ -75,7 +75,7 @@ export class GamesService {
     const now = Date.now();
     return {
       workspace: place?.name ?? null, equipment: gear.map((g) => g.name + (g.serial_no ? ` (${g.serial_no})` : '')),
-      ...summaries.find((t) => t.id === teamId)!, eventId, isMember, manages, repoUrl: team.repo_url, creative, tasks, support,
+      ...summaries.find((t) => t.id === teamId)!, eventId, serverNow: new Date(now).toISOString(), isMember, manages, repoUrl: team.repo_url, creative, tasks, support,
       devlogs: devlogs.map((d) => ({ id: d.id, title: d.title, body: d.body, author: d.full_name, mine: d.author_id === auth.userId, createdAt: d.created_at.toISOString() })),
       game: infos[0] ?? null, submissions: subs.map(({ gameId: _g, fileId: _f, ...s }) => s), deadline: deadline?.toISOString() ?? null,
       open: e.status === 'published' && !!e.jam_starts_at && !!deadline && e.jam_starts_at.getTime() <= now && now < deadline.getTime(),

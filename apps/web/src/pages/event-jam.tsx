@@ -104,7 +104,7 @@ export function JuryAdminTab({ e }: E) {
   const d = r.data, total = p.data.games.length;
   return (
     <>
-      <h2>Değerlendirme durumu</h2>{!p.data.jurors.length ? <p>“Görevliler” bölümünden jüri üyesi ekle.</p> : !total ? <p>Henüz teslim edilmiş oyun yok.</p> : <><p>{p.data.missing ? `${p.data.missing} değerlendirme eksik.` : 'Bütün değerlendirmeler tamam.'}</p><ul className="lines">{p.data.jurors.map((j) => <li key={j.userId}><b>{j.fullName}</b><span>{j.submitted} / {total} onaylı{j.draft > 0 && `, ${j.draft} taslak`}</span></li>)}</ul></>}
+      <h2>Değerlendirme durumu</h2>{!p.data.jurors.length ? <p>“Görevliler” bölümünden jüri üyesi ekle.</p> : !total ? <p>Henüz teslim edilmiş oyun yok.</p> : <><p>{p.data.missing ? `${p.data.missing} değerlendirme eksik.` : 'Bütün değerlendirmeler tamam.'}</p><ul className="lines">{p.data.jurors.map((j) => <li key={j.userId}><b>{j.fullName}</b><span>{j.submitted} / {j.total} onaylı{j.draft > 0 && `, ${j.draft} taslak`}</span></li>)}</ul></>}
       <CriteriaEditor e={e} scope="jury" />
       <Awards key={d.awards.length} e={e} r={d} reload={r.refetch} />
       <Locked e={e}><Voting e={e} /></Locked>
