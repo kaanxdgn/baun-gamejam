@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# GitHub'daki main dalını yayına alır. Önce yedek alır; yeni sürüm açılmazsa eskisine döner.
+# GitHub'daki main dalını (veya HEDEF ile verilen commit'i) yayına alır. Önce yedek alır; yeni sürüm açılmazsa eskisine döner.
 . "$(dirname "$0")/ortak.sh"
 kurulu
 cd "$KOK" || exit 1
+exec 8>"$KOK/deploy/.kilit"; flock -n 8 || dur "Şu anda başka bir güncelleme sürüyor. Birkaç dakika sonra yeniden dene."
 [ -z "$(git status --porcelain --untracked-files=no)" ] || dur "Sunucudaki kod elle değiştirilmiş. Değişikliği bilgisayarında yapıp GitHub'a gönder. Bakmak için: git status"
 if [ "${YEDEKSIZ:-0}" = 1 ]; then uyari "Yedek alınmadan güncelleniyor."
 else
@@ -11,7 +12,8 @@ else
 fi
 eski="$(git rev-parse HEAD)"
 adim "Yeni sürüm indiriliyor"
-git pull --ff-only
+git fetch -q origin main
+git merge -q --ff-only "${HEDEF:-origin/main}"
 docker tag gamejam-app:guncel gamejam-app:onceki
 adim "Derleniyor"
 if ! dc build app; then git reset -q --hard "$eski"; dur "Derleme başarısız. Site eski sürümle çalışmaya devam ediyor."; fi

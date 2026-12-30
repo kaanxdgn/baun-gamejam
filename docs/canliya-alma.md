@@ -79,7 +79,15 @@ sshd -t && systemctl reload ssh
 
 ## Güncelleme
 
-Kodu GitHub'a gönderdikten sonra kendi bilgisayarından:
+`main` dalına gönderilen her değişiklik kendiliğinden yayına alınır:
+
+1. Bilgisayarında değişikliği yap, commit et, `git push`.
+2. GitHub Actions testleri çalıştırır.
+3. Sunucu iki dakikada bir GitHub'a bakar. Testler geçtiyse yedek alır, yeni sürümü derler ve yayına koyar. Testler geçmezse site değişmez.
+
+Sunucu yalnızca herkese açık depoyu okur; GitHub'a sunucu şifresi veya anahtarı konmaz. Ne yaptığını görmek için (sunucuda): `journalctl -u gamejam-otomatik -n 40 --no-pager`. Durdurmak: `systemctl disable --now gamejam-otomatik.timer`. Açılmayan bir sürüm yeniden denenmez, düzeltmeyi yeni commit olarak gönder.
+
+Testleri beklemeden elle güncellemek için kendi bilgisayarından:
 
 ```bash
 ssh root@SUNUCU_IP bash /opt/gamejam/deploy/guncelle.sh

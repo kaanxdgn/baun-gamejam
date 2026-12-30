@@ -72,7 +72,7 @@ fi
 adim "Paketler ve güvenlik güncellemeleri"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 apt-get update -q
-apt-get install -y -q ca-certificates curl git openssl ufw fail2ban unattended-upgrades
+apt-get install -y -q ca-certificates curl git openssl python3 ufw fail2ban unattended-upgrades
 if ! docker compose version >/dev/null 2>&1; then apt-get install -y -q docker.io docker-compose-v2 docker-buildx; fi
 systemctl enable --now docker fail2ban
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' >/etc/apt/apt.conf.d/20auto-upgrades
@@ -127,6 +127,30 @@ WantedBy=timers.target
 BIRIM
 systemctl daemon-reload
 systemctl enable --now gamejam-yedek.timer
+
+adim "GitHub'a gönderilen değişiklikler kendiliğinden yayına alınır"
+cat >/etc/systemd/system/gamejam-otomatik.service <<BIRIM
+[Unit]
+Description=Game Jam otomatik guncelleme
+After=docker.service network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+Environment=HOME=/root
+TimeoutStartSec=45min
+ExecStart=/bin/bash $KOK/deploy/otomatik.sh
+BIRIM
+cat >/etc/systemd/system/gamejam-otomatik.timer <<'BIRIM'
+[Unit]
+Description=Game Jam otomatik guncelleme denetimi
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+[Install]
+WantedBy=timers.target
+BIRIM
+systemctl daemon-reload
+systemctl enable --now gamejam-otomatik.timer
 
 adim "HTTPS denetimi"
 for _ in $(seq 1 30); do if curl -fsS -m 5 ${CURL_EK:-} "https://$ALAN_ADI/api/health" >/dev/null 2>&1; then acik=1; break; fi; sleep 3; done

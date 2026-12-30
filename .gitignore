@@ -10,3 +10,5 @@ playwright-report/
 reports/*.xml
 .DS_Store
 yedekler/
+deploy/.son-deneme
+deploy/.kilit
