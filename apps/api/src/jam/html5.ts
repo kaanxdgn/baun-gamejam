@@ -27,6 +27,7 @@ function fileType(name: string): { type: string; encoding?: string } | null {
   return TYPES[ext] ? { type: TYPES[ext] } : null;
 }
 
+const depth = (dir: string) => (dir === '.' ? 0 : dir.split('/').length);
 export class Html5Error extends Error {}
 const UNSAFE = 'ZIP okunamadı veya içinde güvensiz dosya yolu var';
 const open = (path: string) => new Promise<yauzl.ZipFile>((ok, no) => yauzl.open(path, { lazyEntries: true, autoClose: false, validateEntrySizes: true, strictFileNames: true }, (e, z) => (e ? no(new Html5Error(UNSAFE)) : ok(z!))));
@@ -43,9 +44,10 @@ export async function extractHtml5(zipPath: string, target: string) {
   const zip = await open(zipPath);
   try {
     const files = (await list(zip)).filter((e) => !e.fileName.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)/.test(e.fileName));
-    const roots = files.filter((f) => /(^|\/)index\.html$/i.test(f.fileName)).map((f) => posix.dirname(f.fileName)).sort((a, b) => a.length - b.length);
+    const roots = files.filter((f) => /(^|\/)index\.html$/i.test(f.fileName)).map((f) => posix.dirname(f.fileName)).sort((a, b) => depth(a) - depth(b));
     if (!roots.length) throw new Html5Error('ZIP içinde index.html yok');
     const prefix = roots[0] === '.' ? '' : `${roots[0]}/`;
+    const hasIndex = files.some((f) => f.fileName === `${prefix}index.html`);
     let total = 0;
     for (const f of files) {
       if (!f.fileName.startsWith(prefix)) continue;
@@ -54,7 +56,8 @@ export async function extractHtml5(zipPath: string, target: string) {
       if (((f.externalFileAttributes >>> 16) & 0o170000) === 0o120000) throw new Html5Error('ZIP içinde sembolik bağlantı olamaz');
       if (f.isEncrypted()) throw new Html5Error('Şifreli ZIP açılamaz');
       if (!fileType(name)) throw new Html5Error(`Tarayıcı oyununda bu dosya türüne izin yok: ${name.slice(0, 80)}`);
-      const path = resolve(temp, name);
+      // Sunucu büyük-küçük harf ayırır; "Index.html" oyunun açıldığı adla yazılır.
+      const path = resolve(temp, !hasIndex && /^index\.html$/i.test(name) ? 'index.html' : name);
       if (!path.startsWith(resolve(temp) + sep)) throw new Html5Error(UNSAFE);
       await mkdir(dirname(path), { recursive: true });
       const input = await new Promise<NodeJS.ReadableStream>((ok, no) => zip.openReadStream(f, (e, s) => (e ? no(new Html5Error('ZIP okunamadı')) : ok(s!))));
