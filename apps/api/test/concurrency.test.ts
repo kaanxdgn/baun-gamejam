@@ -5,7 +5,7 @@ import { sql } from 'kysely';
 import pg from 'pg';
 import sharp from 'sharp';
 import { samplePdf } from '../src/db/sample-pdf';
-import { sampleGame } from '../src/db/sample-zip';
+import { oyunZip } from '../src/db/ornek-oyunlar';
 import { limiter } from '../src/common/limit';
 import { FilesService } from '../src/files/files.service';
 import { notify } from '../src/mail/notices';
@@ -153,7 +153,7 @@ test('teslim sürerken takım üyeliği değişikliği sırasını bekler', asyn
 test('30 takım son dakikada aynı anda, üyeleri de çift tıklayarak teslim eder', async () => {
   const e = await jamEvent();
   const org = await member(e, 'organizer');
-  const zip = sampleGame('Yük', '#335577');
+  const zip = oyunZip('Fenerci');
   const list = await Promise.all(Array.from({ length: 30 }, async () => { const u = await camper(e); return { u, tm: await team(e, u) }; }));
   // Adları aynı oyunlar: adresler (slug) çakışmamalı.
   assert.ok(expected(await Promise.all(list.map(({ u, tm }) => u.client.send('PUT', `${tm.url}/game`, info)))).every((r) => r.status === 204));
