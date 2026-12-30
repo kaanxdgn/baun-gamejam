@@ -24,7 +24,7 @@ export class FinanceController {
   updateSponsor(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('sponsorId') id: string, @ZBody(sponsorSchema) b: In<typeof sponsorSchema>, @Ip() ip: string) { return this.finance.saveSponsor(a, e, id, b, ip); }
   @Organizer() @Delete('sponsors/:sponsorId') @HttpCode(204)
   removeSponsor(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('sponsorId') id: string, @Ip() ip: string) { return this.finance.removeSponsor(a, e, id, ip); }
-  @Organizer() @Post('sponsors/:sponsorId/logo') @HttpCode(204) @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 8 * 1024 * 1024, files: 1 } }))
+  @Organizer() @Post('sponsors/:sponsorId/logo') @HttpCode(204) @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 2, fieldSize: 100_000 } }))
   logo(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @IdParam('sponsorId') id: string, @UploadedFile() f: Upload | undefined, @Ip() ip: string) {
     if (!f) throw badRequest('validation', 'Bir görsel seç.', { image: 'Bir görsel seç' });
     return this.finance.setLogo(a, e, id, f, ip);

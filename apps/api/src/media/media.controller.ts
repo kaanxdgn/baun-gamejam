@@ -29,7 +29,7 @@ export class MediaController {
   @SignedIn() @Post('media/:postId/report') @HttpCode(204)
   report(@CurrentAuth() a: Auth, @IdParam('postId') p: string, @ZBody(mediaReportSchema) b: { reason: string }) { return this.media.report(a, p, b.reason); }
 
-  @Members() @Throttle({ default: { limit: 30, ttl: 60_000 } }) @Post('events/:eventId/media') @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MEDIA_VIDEO_BYTES, files: 1 } }))
+  @Members() @Throttle({ default: { limit: 30, ttl: 60_000 } }) @Post('events/:eventId/media') @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MEDIA_VIDEO_BYTES, files: 1, fields: 2, fieldSize: 100_000 } }))
   create(@CurrentAuth() a: Auth, @IdParam('eventId') e: string, @ZForm(mediaSchema) b: Input, @UploadedFile() file: Upload | undefined) {
     if (!file) throw badRequest('validation', 'Bir fotoğraf veya video seç.', { file: 'Bir fotoğraf veya video seç' });
     return this.media.create(a, e, b, file);
