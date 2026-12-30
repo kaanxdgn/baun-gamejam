@@ -14,8 +14,8 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       ALAN_ADI: ${ALAN_ADI:?}
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "sertifika:/data", "caddy:/config"]
-    networks: [dis]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "/opt/siteler:/etc/caddy/siteler:ro", "sertifika:/data", "caddy:/config"]
+    networks: [dis, siteler]
     depends_on: [app]
 
   app:
@@ -52,6 +52,8 @@ services:
 networks:
   ic: { internal: true }
   dis:
+  # Aynı sunucudaki diğer siteler Caddy'ye bu ağdan bağlanır; Game Jam uygulamasına ulaşamazlar.
+  siteler: { name: siteler }
 
 volumes:
   veritabani:

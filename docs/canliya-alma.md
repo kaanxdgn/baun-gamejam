@@ -124,6 +124,10 @@ Geri dönüş yedeği yeni bir veritabanına yükler, doğrular ve siteyi ona ge
 
 `docker compose down -v` veritabanını ve dosyaları siler, kullanma.
 
+## Aynı sunucuda başka site
+
+80 ve 443 kapılarını bu projenin Caddy'si kullanır. Başka bir site kendi klasöründe (ör. `/opt/staj`) ve kendi veritabanıyla çalışır, `siteler` Docker ağına bağlanır, adresini `/opt/siteler/AD.caddy` dosyasıyla bildirir. Dosyayı ekledikten sonra: `docker exec gamejam-web-1 caddy reload --config /etc/caddy/Caddyfile`.
+
 ## Güvenlik
 
 - Dışarıya yalnızca SSH, 80 ve 443 açıktır. Veritabanı internete çıkışı olmayan iç ağdadır.

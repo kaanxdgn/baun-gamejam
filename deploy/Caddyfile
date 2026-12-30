@@ -9,3 +9,6 @@
 		lb_try_interval 500ms
 	}
 }
+
+# Aynı sunucudaki diğer siteler: her biri /opt/siteler klasöründe bir dosyadır.
+import /etc/caddy/siteler/*.caddy
