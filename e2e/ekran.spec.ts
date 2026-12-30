@@ -98,3 +98,19 @@ test('yan tutulan telefonda ana sayfa yazısı konsola ve başlığa binmez, oyu
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Bırak' }).tap();
   await expect(page.locator('.score')).toHaveText(/Skor [1-9]/);
 });
+
+test('çok uzun ad ve kelime sayfayı yana taşırmaz', async ({ page }) => {
+  await login(page, 'organizator');
+  const word = 'Muvaffakiyetsizleştiricileştiriveremeyebileceklerimizdenmişsinizcesine', name = `${word} Etkinliği`;
+  // Sunucudan gelen adlar uzatılır; kayıtlar değişmez, sonraki testler etkilenmez.
+  await page.route(/\/api\/(auth\/me|events|public\/events)/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replaceAll('Mini Jam', name).replaceAll('Mert Yalçın', `${word} Yalçın`).replaceAll('Demlik', word) }); });
+  await page.goto('/panel');
+  await page.getByRole('link', { name: new RegExp(name) }).first().click();
+  const manage = page.url(), camp = manage.replace('/panel/etkinlik/', '/kamp/');
+  for (const path of [manage, camp, `${camp}?bolum=yarisma`, '/panel', '/profil', `/etkinlik/mini-jam-${year}`, `/etkinlik/mini-jam-${year}/oyun/demlik`, `/etkinlik/mini-jam-${year}/galeri`]) for (const width of [360, 800, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto(path);
+    await expect(page.getByText('Yükleniyor')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${width}`).toBeLessThanOrEqual(0);
+  }
+});
