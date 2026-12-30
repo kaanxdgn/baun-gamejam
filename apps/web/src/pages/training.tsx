@@ -40,7 +40,7 @@ function Sessions({ t, base, reload, eventId }: Props & { eventId: string }) {
 }
 function SessionForm({ base, eventId, t, onClose }: { base: string; eventId: string; t: TrainingDetail; onClose: () => void }) {
   const navigate = useNavigate();
-  const [start] = useState(() => Math.floor(Date.now() / 60_000) * 60_000);
+  const [start] = useState(() => { const begins = Date.parse(t.startsAt); return begins - Date.now() > 3600_000 ? begins : Math.floor(Date.now() / 60_000) * 60_000; }); // Haftaya olan ders için yoklama yanlışlıkla bugün açılıp herkesi yok yazmasın.
   const plus = (m: number) => new Date(start + m * 60_000).toISOString();
   const f = useForm({ label: t.sessions.length ? `Oturum ${t.sessions.length + 1}` : 'Derse giriş', startsAt: plus(0) as string | null, lateAfter: plus(15) as string | null, closesAt: plus(30) as string | null }, sessionSchema, async (d) => { const { id } = await api<{ id: string }>('POST', `${base}/sessions`, d); navigate(`/kamp/${eventId}/yoklama/${id}`); });
   const time = (k: 'startsAt' | 'lateAfter' | 'closesAt', label: string) => <Field label={label} type="datetime-local" value={toInput(f.values[k])} error={f.errors[k]} onChange={(e) => f.setValues((v) => ({ ...v, [k]: fromInput(e.target.value) }))} />;
