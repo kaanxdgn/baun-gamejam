@@ -56,7 +56,7 @@ export function Konsol({ lead }: { lead?: EventSummary }) {
         {!flat && <>
           <ul className="tags" aria-hidden="true">{TAGS.map((t) => <li key={t.id} className={`lead-to off${t.at ? ` lead-to-${t.at}` : ''}`} ref={(node) => { if (node) tags.current.set(t.id, node); else tags.current.delete(t.id); }}><span><b>{t.part}</b> {t.use}</span></li>)}</ul>
           <div className="pads" role="group" aria-label="Oyun tuşları">{PADS.map(([k, name]) => <button key={k} type="button" className="pad off" aria-label={k === 'basla' ? START[game.mode] : name} ref={(node) => { if (node) pads.current.set(k, node); else pads.current.delete(k); }} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); blok.current?.press(k); }} onPointerUp={() => blok.current?.release(k)} onPointerCancel={() => blok.current?.release(k)} onContextMenu={(e) => e.preventDefault()} onClick={(e) => { if (e.detail === 0) { blok.current?.press(k); setTimeout(() => blok.current?.release(k), 90); } }} />)}</div>
-          <p className="ride" data-part data-from="0" data-to="0.04">Kaydır, kartuş takılsın</p>
+          <button type="button" className="ride" data-part data-from="0" data-to="0.04" onClick={() => scrollBy({ top: innerHeight * 0.9, behavior: 'smooth' })}><span>Aşağı kaydır</span><svg viewBox="0 0 7 4" aria-hidden="true" focusable="false"><path d="M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z" /></svg></button>
         </>}
       </div>
       {flat && <div className="trail">{steps}</div>}

@@ -3,16 +3,18 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api, get, queryClient, useMe } from '../lib/api';
 import { Failure, Loading, toast, Toasts } from './parts';
-import { BlokSahne, bolumOf } from './sahne';
+import { BlokSahne, BlokZemin, bolumOf } from './sahne';
 
 type Mode = 'light' | 'dark';
+const movesOff = () => { try { return localStorage.getItem('hareket') === 'dur'; } catch { return false; } };
 const stored = (): Mode | null => { try { return localStorage.getItem('tema') as Mode | null; } catch { return null; } };
 export const initialMode = (): Mode => stored() ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 export function Shell() {
   const { data: me } = useMe();
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [still, setStill] = useState(movesOff);
+  useEffect(() => { document.documentElement.dataset.hareket = still ? 'dur' : 'var'; try { localStorage.setItem('hareket', still ? 'dur' : 'var'); } catch { /* bu oturumda geçerli kalır */ } }, [still]);
   const { pathname, search } = useLocation(), bolum = bolumOf(pathname, search);
   const navigate = useNavigate();
   useEffect(() => { document.documentElement.dataset.theme = mode; }, [mode]);
@@ -44,8 +46,8 @@ export function Shell() {
           <button className="link" onClick={toggle}>{mode === 'dark' ? 'Açık tema' : 'Koyu tema'}</button>
         </nav>
       </header>
-      <main id="icerik" ref={main} tabIndex={-1} className={bolum ? `bolum bolum-${bolum}` : undefined}>{bolum && <BlokSahne bolum={bolum} />}<Suspense fallback={<Loading />}><Outlet /></Suspense></main>
-      <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link> <Link to="/gizlilik">Gizlilik</Link></footer>
+      <main id="icerik" ref={main} tabIndex={-1} className={bolum ? `bolum bolum-${bolum}` : undefined}>{bolum && <><BlokZemin /><BlokSahne bolum={bolum} /></>}<Suspense fallback={<Loading />}><Outlet /></Suspense></main>
+      <footer className="foot">Balıkesir Üniversitesi Bilgisayar Mühendisliği dönem projesi. Kişiler ve etkinlikler örnek veridir. <Link to="/belge">Belge doğrula</Link> <Link to="/gizlilik">Gizlilik</Link> {pathname !== '/' && <button className="link hareket" onClick={() => setStill(!still)}>{still ? 'Arka planı hareket ettir' : 'Arka planı durdur'}</button>}</footer>
       <Toasts />
     </>
   );

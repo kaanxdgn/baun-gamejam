@@ -28,6 +28,14 @@
 @keyframes blok-dus { from { transform: translateY(-10px); } } @keyframes blok-sil { to { opacity: 0; } } @keyframes yerles { from { transform: translateY(0.9rem); } }
 @keyframes kenet-r { from { transform: translate(-14px, -9px); } } @keyframes kenet-b { from { transform: translate(6px, -10px); } } @keyframes kenet-y { from { transform: translate(-16px, 4px); } } @keyframes kenet-k { from { transform: translate(10px, 6px); } }
 
+/* Zemin: içeriğin arkasında ekran boyunca düşen parçalar. İçerik kendi yaprağında durur, yazı okunur kalır. */
+.bolum, .event:has(> .zemin) { position: relative; isolation: isolate; } .bolum { min-height: calc(100svh - 4.5rem); background: linear-gradient(color-mix(in srgb, var(--blok) 34%, var(--bg)), color-mix(in srgb, var(--blok-2) 26%, var(--bg))) fixed; }
+.zemin { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; } .zemin > div { position: sticky; top: 0; height: min(100%, 100svh); overflow: hidden; }
+.inen { position: absolute; top: var(--yer); opacity: 0.85; } .yigin { position: absolute; bottom: 0; width: clamp(9rem, 24vw, 26rem); } .yigin-sol { left: 0; } .yigin-sag { right: 0; transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-hareket='dur']) .inen { top: 0; animation: zemin-in 24s steps(60) infinite; } } @keyframes zemin-in { from { transform: translateY(-12rem); } to { transform: translateY(100svh); } }
+.bolum > :is(.wrap, .narrow), .event > .zemin ~ .event-body { background: color-mix(in srgb, var(--yaprak) 90%, transparent); } .bolum { --yaprak: var(--zemin); } .event { --yaprak: var(--e-surface); }
+@media (min-width: 48rem) { .bolum > .narrow { padding-inline: 2.25rem; max-width: 31.5rem; margin-block: 2.5rem; padding-bottom: 2.5rem; box-shadow: 0 -0.5rem var(--blok), 0 0.5rem var(--blok), -0.5rem 0 var(--blok), 0.5rem 0 var(--blok); } .bolum > .narrow-wide { max-width: 38.5rem; } .bolum > .wrap, .event > .zemin ~ .event-body { width: calc(100% - clamp(4rem, 12vw, 14rem)); } }
+
 /* Blok kenarlar ve küçük kareler */
 .bolum .panel { background: repeating-linear-gradient(90deg, var(--blok) 0 calc(1.5rem - 2px), color-mix(in srgb, var(--blok) 55%, #1b1c4b) calc(1.5rem - 2px) 1.5rem) 0 0 / 100% 0.5rem no-repeat, var(--panel); padding-top: 1.75rem; } .bolum .panel-strong { border-left-color: var(--blok-2); }
 .bolum .wrap h2::before { content: ''; display: inline-block; width: 0.42em; height: 0.42em; margin-right: 0.35em; vertical-align: 0.08em; background: var(--blok); box-shadow: inset 0.09em 0.09em #ffffff73, inset -0.09em -0.09em #0a0b334d; }
@@ -46,4 +54,4 @@
 /* Etkinlik sayfaları kendi temasını kullanır: bütün bloklar yöneticinin seçtiği renklerden türer. */
 .event .sahne { --blok: var(--e-primary); } .lead .sahne { background-color: transparent; border-color: var(--e-accent); }
 .event :is(.blok-y, .blok-g, .blok-o) { fill: var(--e-accent); } .event :is(.blok-r, .blok-p) { fill: color-mix(in srgb, var(--e-accent) 55%, var(--e-primary)); } .event :is(.blok-b, .blok-k) { fill: color-mix(in srgb, var(--e-accent) 45%, #fff); } .event .blok-c { fill: color-mix(in srgb, var(--e-primary) 60%, #fff); } .event .blok-n { fill: color-mix(in srgb, var(--e-primary) 45%, #000); }
-@media print { .sahne { display: none; } }
+@media print { .sahne, .zemin { display: none; } }

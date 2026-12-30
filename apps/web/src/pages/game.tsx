@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router';
 import { api, errorText, get, useMe } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Failure, Loading, toast } from '../ui/parts';
-import { BlokSahne } from '../ui/sahne';
+import { BlokSahne, BlokZemin } from '../ui/sahne';
 import { Player } from '../ui/player';
 import { Block } from './event-public';
 import { themeVars } from './home';
@@ -38,7 +38,7 @@ export function GamePage() {
   const g = q.data, d = g.download;
   const facts = [['Tür', g.genre], ['Motor', g.engine], ['Teknolojiler', g.technologies.join(', ')], ['Sürüm', d && String(d.version)]].filter(([, v]) => v);
   return (
-    <article className="event" style={themeVars(event.data)}><BlokSahne bolum="oyun" /><div className="event-body"><p><Link to={`/etkinlik/${slug}`}>{g.eventName}</Link></p><h1>{g.name}</h1><p>{g.team}</p>{g.awards.length > 0 && <p className="awards">{g.awards.map((a) => <span key={a} className="tag">{a}</span>)}</p>}
+    <article className="event" style={themeVars(event.data)}><BlokZemin /><BlokSahne bolum="oyun" /><div className="event-body"><p><Link to={`/etkinlik/${slug}`}>{g.eventName}</Link></p><h1>{g.name}</h1><p>{g.team}</p>{g.awards.length > 0 && <p className="awards">{g.awards.map((a) => <span key={a} className="tag">{a}</span>)}</p>}
       {g.playable ? <Player path={`/public/games/${g.id}/play`} name={g.name} /> : g.coverUrl && <img className="cover" src={g.coverUrl} alt="" />}
       <Block title="Oyun hakkında"><p className="pre">{g.description}</p>{g.instructions && <><h2>Nasıl oynanır?</h2><p className="pre">{g.instructions}</p></>}<dl className="facts">{facts.map(([k, v]) => <div key={k as string}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></Block>
       {d && (d.fileUrl || d.link || d.sourceUrl || g.videoUrl) && <Block title="İndir ve izle"><div className="row">{d.fileUrl && <a className="btn" href={d.fileUrl}>Oyunu indir (ZIP)</a>}{d.link && <a className="btn" href={d.link} target="_blank" rel="noopener noreferrer nofollow">İndirme bağlantısı</a>}{d.sourceUrl && <a className="btn" href={d.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">Kaynak kodu</a>}{g.videoUrl && <a className="btn" href={g.videoUrl} target="_blank" rel="noopener noreferrer nofollow">Tanıtım videosu</a>}</div>{d.fileUrl && <p>Dosyayı öğrenciler hazırladı. İndirdiğin programı çalıştırmadan önce virüs taramasından geçir.</p>}</Block>}

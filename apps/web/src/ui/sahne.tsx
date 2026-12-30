@@ -51,6 +51,21 @@ export function BlokSahne({ bolum }: { bolum: Bolum }) {
   return <div className="sahne" aria-hidden="true" onPointerEnter={(e) => { if (!e.currentTarget.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) setRound(round + 1); }}><svg key={`${bolum}${round}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMax slice" focusable="false">{blocks.list.map((b) => <Cell key={`${b.x},${b.y}`} {...b} />)}</svg></div>;
 }
 
+/** Zeminde düşen parçalar: soldan yüzde, parça numarası, çevirme, bir karenin boyu (rem), iniş süresi ve başlangıç (sn). Kenarlarda sık, yazının arkasında seyrektir. */
+const FALLING = [[1, 1, 0, 2.6, 19, 3], [5, 3, 1, 1.7, 27, 14], [10, 2, 0, 2.2, 23, 9], [14, 0, 1, 1.5, 31, 25], [18, 5, 0, 2, 21, 17], [23, 4, 1, 1.4, 29, 5], [30, 7, 0, 1.6, 25, 20], [42, 1, 0, 1.3, 33, 11], [54, 3, 0, 1.5, 28, 2], [66, 2, 1, 1.4, 32, 22], [73, 0, 0, 1.6, 26, 13], [78, 4, 0, 2, 22, 6], [82, 6, 0, 1.5, 30, 27], [86, 7, 1, 2.3, 20, 15], [91, 5, 1, 1.7, 27, 1], [95, 1, 0, 2.5, 18, 10]];
+/** Zeminin altında birikmiş parçaların sütun yükseklikleri; kenarlardan ortaya alçalır. */
+const HEAP = [6, 6, 5, 5, 4, 5, 3, 3, 2, 2, 1, 1], HUES = 'pyrbgkoc';
+
+/** Ara ekranların arkasında yavaşça düşen büyük bloklar. Süstür: tıklanmaz, ekran okuyucudan gizlidir. */
+export function BlokZemin() {
+  const heap = (side: string) => <svg className={`yigin yigin-${side}`} viewBox="0 0 12 6" focusable="false">{HEAP.flatMap((n, x) => Array.from({ length: n }, (_, k) => <Cell key={`${x},${k}`} x={x} y={5 - k} hue={HUES[((x >> 1) * 3 + (k >> 1) * 5 + (side === 'sag' ? 2 : 0)) % 8]} wait={0} move="sabit" />))}</svg>;
+  return <div className="zemin" aria-hidden="true"><div>
+    {FALLING.map(([left, piece, turn, size, time, start]) => { const [w, hue, cells] = PIECES[piece], h = Math.max(...cells.map((c) => c[1])) + 1, list = cells.map(([x, up]) => turn ? [up, x] : [x, h - 1 - up]), [cw, ch] = turn ? [h, w] : [w, h];
+      return <svg key={left} className="inen" viewBox={`0 0 ${cw} ${ch}`} focusable="false" style={{ left: `${left}%`, width: `${cw * size}rem`, animationDuration: `${time}s`, animationDelay: `-${start}s`, '--yer': `${(start * 37) % 80}%` } as CSSProperties}>{list.map(([x, y]) => <Cell key={`${x},${y}`} x={x} y={y} hue={hue} wait={0} move="sabit" />)}</svg>; })}
+    {heap('sol')}{heap('sag')}
+  </div></div>;
+}
+
 /** Boş ekranlarda bölümün resmi tek başına durur. */
 export function BlokResim({ bolum }: { bolum: Bolum }) {
   const list = build(bolum).filter((b) => b.x >= W - 5 - PICTURES[bolum][0].length), left = Math.min(...list.map((b) => b.x)), top = Math.min(...list.map((b) => b.y));
