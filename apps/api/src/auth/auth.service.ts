@@ -39,7 +39,7 @@ export class AuthService {
   }
 
   private async enqueueRecovery(trx: Parameters<typeof enqueueEmail>[0], email: string, template: 'password_reset' | 'account_exists') {
-    const user = await trx.selectFrom('users').select(['id', 'status']).where('email', '=', email).executeTakeFirst();
+    const user = await trx.selectFrom('users').select(['id', 'status']).where('email', '=', email).forUpdate().executeTakeFirst(); // Aynı anda gelen istekler sıraya girer, aşağıdaki süre denetimini atlayamaz.
     if (!user || user.status === 'disabled') return;
     // Aynı kişiye dakikada en fazla bir e-posta: başkasının kutusunu doldurmayı önler.
     const recent = await trx.selectFrom('email_outbox').select('id').where('user_id', '=', user.id)
