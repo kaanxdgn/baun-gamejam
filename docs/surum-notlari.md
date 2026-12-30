@@ -4,6 +4,7 @@
 
 - Ara ekranların, etkinlik, galeri ve oyun sayfalarının arkasında düşen renkli bloklar; altta "Arka planı durdur" düğmesi
 - Ana sayfada "Aşağı kaydır" düğmesi
+- Eğitmenler için Panelim'de "Eğitmen panelin" bölümü: verdiği eğitimler, destek talepleri, hakediş
 - Sunucuda otomatik yayın: `main` dalına gönderilen sürüm testlerden geçince kendiliğinden siteye alınır
 
 Yükseltme: komut gerekmez.

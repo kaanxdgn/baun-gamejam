@@ -1,9 +1,9 @@
-import { ASSIGNABLE_ROLES, assignRoleSchema, type AuditRow, createEventSchema, eventPhase, type EventStatus, type EventSummary, type ManagedEvent, type Notice, type Page, PHASE_LABELS, ROLE_LABELS, type RoleRow, STATUS_LABELS, updateEventSchema } from '@gj/shared';
+import { ASSIGNABLE_ROLES, assignRoleSchema, type AuditRow, createEventSchema, eventPhase, type EventStatus, type EventSummary, type ManagedEvent, type Notice, type Page, PHASE_LABELS, ROLE_LABELS, type RoleRow, STATUS_LABELS, type TrainingRow, updateEventSchema } from '@gj/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, get, queryClient, useMe } from '../lib/api';
-import { formatRange, fromInput, toInput } from '../lib/format';
+import { formatDateTime, formatRange, fromInput, toInput } from '../lib/format';
 import { Field, FormError, Select, TextArea, useForm } from '../ui/form';
 import { Confirm, Empty, Failure, Loading, toast } from '../ui/parts';
 import { AuditTable } from './audit-table';
@@ -32,12 +32,27 @@ export function MyEvents() {
       <div className="row row-between"><h1>Panelim</h1><div className="row">{(me!.isSystemAdmin || me!.roles.some((r) => r.role === 'organizer')) && <Link className="btn" to="/yillar">Yılları karşılaştır</Link>}{me!.isSystemAdmin && !creating && <button className="btn btn-main" onClick={() => setCreating(true)}>Etkinlik oluştur</button>}</div></div>
       {creating && <CreateEvent events={data} onClose={() => setCreating(false)} />}
       <NewNotices />
+      <Teaching />
       <MyApplications />
-      {data.length > 0 && <section><h2>Görevli olduğun etkinlikler</h2><ul className="lines">{data.map((e) => <li key={e.id}><div><Link to={me!.isSystemAdmin || me!.roles.some((r) => r.eventId === e.id && r.role === 'organizer') ? `/panel/etkinlik/${e.id}` : `/kamp/${e.id}`}><b>{e.name} {e.year}</b></Link><span>{PHASE_LABELS[eventPhase(e)]}, {formatRange(e.applicationStartsAt, e.resultsAt)}</span></div><Status value={e.status} /></li>)}</ul></section>}
+      {data.length > 0 && <section><h2>Görevli olduğun etkinlikler</h2><ul className="lines">{data.map((e) => <li key={e.id}><div><Link to={me!.isSystemAdmin || me!.roles.some((r) => r.eventId === e.id && r.role === 'organizer') ? `/panel/etkinlik/${e.id}` : `/kamp/${e.id}`}><b>{e.name} {e.year}</b></Link><span>{[...me!.roles.filter((r) => r.eventId === e.id && r.role !== 'participant' && r.role !== 'applicant').map((r) => ROLE_LABELS[r.role]), PHASE_LABELS[eventPhase(e)], formatRange(e.applicationStartsAt, e.resultsAt)].join(', ')}</span></div><Status value={e.status} /></li>)}</ul></section>}
       {joined.length > 0 && <section><h2>Katıldığın etkinlikler</h2><ul className="lines">{joined.map((r) => <li key={r.role + r.eventId}><Link to={`/kamp/${r.eventId}`}><b>{r.eventName}</b></Link><span>Kamp alanını aç</span></li>)}</ul></section>}
       {!data.length && !me!.roles.length && !creating && <Empty title="Henüz bir etkinlikte yer almıyorsun"><p>Açık başvuruları görmek için <Link to="/">etkinliklere bak</Link>.</p></Empty>}
     </div>
   );
+}
+/** Eğitmen ve yardımcı eğitmenin başlangıç noktası: verdiği eğitimler, destek talepleri ve hakediş. */
+function Teaching() {
+  const { data: me } = useMe();
+  const events = [...new Map(me!.roles.filter((r) => r.eventId && (r.role === 'instructor' || r.role === 'assistant_instructor')).map((r) => [r.eventId!, r.eventName])).entries()];
+  if (!events.length) return null;
+  return <section className="panel"><h2>Eğitmen panelin</h2>{events.map(([id, name]) => <TeachingEvent key={id} id={id} name={name ?? 'Etkinlik'} userId={me!.id} />)}</section>;
+}
+function TeachingEvent({ id, name, userId }: { id: string; name: string; userId: string }) {
+  const q = useQuery({ queryKey: ['trainings', id], queryFn: () => get<TrainingRow[]>(`/events/${id}/trainings`) });
+  const mine = (q.data ?? []).filter((t) => !t.cancelled && t.staff.some((s) => s.userId === userId));
+  return <div><h3>{name}</h3>
+    {q.isPending ? <Loading /> : q.error ? <Failure error={q.error} retry={q.refetch} /> : mine.length ? <><p>Yoklama açmak, materyal eklemek ve soruları yanıtlamak için eğitimini aç.</p><ul className="lines">{mine.map((t) => <li key={t.id}><div><Link to={`/kamp/${id}/egitim/${t.id}`}><b>{t.title}</b></Link><span>{formatDateTime(t.startsAt)}, {t.location}</span></div></li>)}</ul></> : <p>Eğitmen yetkin var ama henüz bir eğitime atanmadın. Organizatör seni bir eğitime ekleyince burada görünecek.</p>}
+    <div className="row"><Link className="btn" to={`/kamp/${id}`}>Programın tamamı</Link><Link className="btn" to={`/kamp/${id}?bolum=destek`}>Destek talepleri</Link><Link className="btn" to={`/kamp/${id}?bolum=hakedis`}>Hakedişlerim</Link></div></div>;
 }
 /** Panelin başında, okunmamış son bildirimler. */
 function NewNotices() {
@@ -123,7 +138,7 @@ function Staff({ e }: { e: ManagedEvent }) {
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['event-roles', e.id], queryFn: () => get<RoleRow[]>(`/events/${e.id}/roles`) });
   const [removing, setRemoving] = useState<RoleRow | null>(null);
   const roles = ASSIGNABLE_ROLES.filter((r) => r !== 'organizer' || me?.isSystemAdmin);
-  const f = useForm({ email: '', role: 'instructor' }, assignRoleSchema, async (d) => { await api('POST', `/events/${e.id}/roles`, d); f.setValues((v) => ({ ...v, email: '' })); await refetch(); toast('Görev verildi'); });
+  const f = useForm({ email: '', role: 'instructor' }, assignRoleSchema, async (d) => { await api('POST', `/events/${e.id}/roles`, d); f.setValues((v) => ({ ...v, email: '' })); await refetch(); toast((d as { role: string }).role.endsWith('instructor') ? 'Görev verildi. Şimdi Eğitimler bölümünden bir eğitime ekle' : 'Görev verildi'); });
   if (isPending) return <Loading />;
   if (error) return <Failure error={error} retry={refetch} />;
   const locked = e.status === 'archived';
