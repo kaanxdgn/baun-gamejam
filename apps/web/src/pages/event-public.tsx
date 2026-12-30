@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { get, useMe } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Failure, Loading } from '../ui/parts';
-import { BlokSahne } from '../ui/sahne';
+import { BlokSahne, BlokZemin } from '../ui/sahne';
 import { EventTrack } from '../ui/track';
 import { Tile } from './gallery';
 import { Games, Results } from './game';
@@ -36,7 +36,7 @@ export function EventPublic() {
     faq: () => e.faqs.length > 0 && <Block key="faq" title="Sık sorulan sorular">{e.faqs.map((f) => <details key={f.question}><summary>{f.question}</summary><p>{f.answer}</p></details>)}</Block>,
   };
   return (
-    <article className="event" style={themeVars(e)}>
+    <article className="event" style={themeVars(e)}><BlokZemin />
       {e.status === 'draft' && <p className="preview">Bu bir ön izleme. Etkinlik yayınlanana kadar yalnızca organizatörler görür.</p>}
       <header className="lead"><div className="lead-in">{e.theme.logoUrl && <img className="lead-logo" src={e.theme.logoUrl} alt="" />}<h1>{e.name} {e.year}</h1><p className="lead-text">{e.tagline}</p><EventTrack event={e} />{e.status === 'published' && eventPhase(e) === 'application' && <Link className="btn btn-event" to={`/etkinlik/${e.slug}/basvuru`}>Başvur</Link>}</div><BlokSahne bolum={e.status === 'archived' ? 'sertifika' : eventPhase(e) === 'jam' ? 'sayac' : eventPhase(e) === 'judging' ? 'juri' : 'etkinlik'} /></header>
       <div className="event-body">
