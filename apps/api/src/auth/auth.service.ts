@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { Inject, Injectable } from '@nestjs/common';
 import type { changePasswordSchema, completeTokenSchema, loginSchema, Me, profileSchema, registerSchema, SessionInfo } from '@gj/shared';
 import type { z } from 'zod';
@@ -8,7 +9,7 @@ import { AppError, badRequest, notFound } from '../common/errors';
 import { isStudentEmail, readSettings } from '../common/settings';
 import { DATABASE, type Database } from '../db/database';
 import { enqueueEmail } from '../mail/outbox';
-import { clearLoginAttempts, consumeLoginAttempt } from './login-throttle';
+import { clearLoginAttempts, clearPasswordAttempts, consumeLoginAttempt, requirePasswordAttempt } from './login-throttle';
 import { SessionService } from './session.service';
 
 @Injectable()
@@ -34,8 +35,9 @@ export class AuthService {
     });
   }
 
+  /** Kayıtlı adreste iş daha uzun sürer; en az bekleme süresi bu farkı gizler. */
   async forgotPassword(email: string) {
-    await this.db.transaction().execute((trx) => this.enqueueRecovery(trx, email, 'password_reset'));
+    await Promise.all([this.db.transaction().execute((trx) => this.enqueueRecovery(trx, email, 'password_reset')), wait(200)]);
   }
 
   private async enqueueRecovery(trx: Parameters<typeof enqueueEmail>[0], email: string, template: 'password_reset' | 'account_exists') {
@@ -92,8 +94,10 @@ export class AuthService {
   /** Bütün oturumlar kapanır, bu cihaza yeni oturum açılır. */
   async changePassword(auth: Auth, input: z.infer<typeof changePasswordSchema>, req: AppRequest) {
     const user = await this.db.selectFrom('users').select(['password_hash', 'email']).where('id', '=', auth.userId).executeTakeFirstOrThrow();
+    await requirePasswordAttempt(this.db, auth.userId, req.ip ?? 'unknown');
     if (!(await verifyPassword(user.password_hash!, input.currentPassword)))
       throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { currentPassword: 'Mevcut şifre hatalı' });
+    await clearPasswordAttempts(this.db, auth.userId, req.ip ?? 'unknown');
     if (input.currentPassword === input.newPassword) throw badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', { newPassword: 'Yeni şifre eskisinden farklı olmalı' });
     rejectWeak(input.newPassword, user.email, 'newPassword');
     const passwordHash = await hashPassword(input.newPassword);

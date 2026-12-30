@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { AppError } from '../common/errors';
 import type { Database } from '../db/database';
 
 const WINDOW_MINUTES = 15;
@@ -30,3 +31,9 @@ export async function clearLoginAttempts(db: Database, email: string, ip: string
   await db.deleteFrom('login_throttles').where('key', 'in', [pair.key, account.key]).execute();
   await db.updateTable('login_throttles').set((eb) => ({ attempts: eb(eb.ref('attempts'), '-', 1) })).where('key', '=', address.key).where('attempts', '>', 0).execute();
 }
+
+/** Açık oturumda mevcut şifreyi soran işlemler. Sayaç girişten ayrıdır: oturumu ele geçiren kişi, asıl sahibin girişini kilitleyemez. */
+export async function requirePasswordAttempt(db: Database, userId: string, ip: string) {
+  if (!(await consumeLoginAttempt(db, `oturum:${userId}`, ip))) throw new AppError(429, 'password_locked', 'Çok fazla yanlış şifre yazıldı. 15 dakika sonra tekrar dene.');
+}
+export const clearPasswordAttempts = (db: Database, userId: string, ip: string) => clearLoginAttempts(db, `oturum:${userId}`, ip);
