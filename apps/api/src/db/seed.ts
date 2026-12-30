@@ -3,7 +3,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { CERTIFICATE_KINDS, type CertificateKind, DEFAULT_FIELDS, type EventRole, type Role } from '@gj/shared';
 import { sql } from 'kysely';
-import sharp from 'sharp';
 import { CertificatesService } from '../certificates/certificates.service';
 import { hashPassword } from '../common/crypto';
 import { API_ROOT, type Config, loadEnvFile } from '../config';
@@ -16,7 +15,8 @@ import { evaluationTotals } from '../jam/games.service';
 import { rankGames } from '../jam/ranking';
 import { slugify } from '../events/slug';
 import { samplePdf } from './sample-pdf';
-import { sampleGame } from './sample-zip';
+import { ornekOyun, oyunZip, sahneResmi } from './ornek-oyunlar';
+import { galeriResmi } from './ornek-galeri';
 
 /** Bütün kişiler, numaralar ve adresler uydurmadır. E-postalar gerçek kimseye ulaşmayan example.com altındadır. */
 const PEOPLE = {
@@ -193,7 +193,6 @@ const GAMES: [team: string, game: string, genre: string, about: string][] = [
   ['Çay Molası', 'Demlik', 'Yönetim', 'Kalabalık bir istasyonda doğru çayı doğru yolcuya yetiştir.'], ['Rüzgârgülü', 'Uçurtma Hattı', 'Uçuş', 'Uçurtmanı elektrik tellerinin arasından geçirip kayıp mektupları taşı.'],
   ['Taş Kâğıt', 'Origami Savaşı', 'Strateji', 'Katladığın kâğıtların biçimi, ordunun gücünü belirler.'], ['Mavi Ekran', 'Hata Ayıkla', 'Bulmaca', 'Bir bilgisayarın içinde dolaş, bozuk satırları bulup yerine koy.'],
 ];
-const hex = (n: number) => COLORS[n % COLORS.length];
 
 /** Takımlar, teslimler ve jüri puanları. judging: değerlendirme ve halk oylaması sürüyor; finished: sonuçlar kesinleşmiş. */
 async function jam(trx: Trx, eventId: string, kind: 'judging' | 'finished', ids: Record<Person, string>, people: string[]) {
@@ -220,10 +219,11 @@ async function jam(trx: Trx, eventId: string, kind: 'judging' | 'finished', ids:
     await trx.insertInto('team_members').values(t.members.map((m, k) => ({ team_id: team.id, event_id: eventId, user_id: m.userId, category: m.category, duty: m.category === 'designer' ? 'Görsel tasarım' : k ? 'Oynanış programlama' : 'Bölüm tasarımı', joined_at: starts }))).execute();
     await trx.insertInto('team_tasks').values([{ team_id: team.id, title: 'Ana döngüyü kur', status: 'done', assignee_id: members[0], created_by: members[0] }, { team_id: team.id, title: 'Ses efektlerini ekle', status: 'done', assignee_id: members[2], created_by: members[0] }]).execute();
     await trx.insertInto('devlogs').values({ team_id: team.id, author_id: members[1], title: 'İlk oynanabilir sürüm', body: 'Temel mekanik çalışıyor. Yarın zorluk ayarı ve sesler var.', created_at: new Date(starts.getTime() + 20 * 3600_000) }).execute();
-    const cover = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="${hex(i)}"/><circle cx="${200 + i * 70}" cy="${190 + (i % 3) * 60}" r="${90 + i * 9}" fill="${hex(i + 2)}"/><path d="M0 540 L${260 + i * 40} ${330 - (i % 4) * 25} L560 540Z" fill="${hex(i + 4)}"/><path d="M380 540 L${650 + i * 15} ${280 + (i % 3) * 30} L960 540Z" fill="${hex(i + 1)}"/></svg>`)).webp({ quality: 85 }).toBuffer();
-    const coverId = await file(cover, { owner: members[0], purpose: 'game_cover', visibility: 'public', ext: 'webp', mime: 'image/webp', name: 'kapak.webp' });
-    const g = await trx.insertInto('games').values({ event_id: eventId, team_id: team.id, slug: slugify(name), name, description: about, genre, engine: 'HTML5 Canvas', technologies: ['JavaScript', 'Aseprite'], instructions: 'Sol ve sağ ok tuşları veya fare.', cover_file_id: coverId, published_at: ends, published_by: ids.organizator }).returning('id').executeTakeFirstOrThrow();
-    const build = await file(sampleGame(name, hex(i)), { owner: members[0], purpose: 'game_build', visibility: 'team', ext: 'zip', mime: 'application/zip', name: `${slugify(name)}.zip` });
+    const oyun = name, poz = kind === 'judging' ? 0 : 1, gorsel = async (k: number, purpose: string, name: string) => file(await sahneResmi(oyun, k), { owner: members[0], purpose, visibility: 'public', ext: 'webp', mime: 'image/webp', name });
+    const coverId = await gorsel(poz, 'game_cover', 'kapak.webp');
+    const g = await trx.insertInto('games').values({ event_id: eventId, team_id: team.id, slug: slugify(name), name, description: about, genre, engine: 'HTML5 Canvas', technologies: ['JavaScript', 'Canvas'], instructions: ornekOyun(name).nasil, cover_file_id: coverId, published_at: ends, published_by: ids.organizator }).returning('id').executeTakeFirstOrThrow();
+    for (const k of [0, 1, 2].filter((x) => x !== poz)) await trx.insertInto('game_screenshots').values({ game_id: g.id, file_id: await gorsel(k, 'game_screenshot', `ekran-${k + 1}.webp`), sort_order: k }).execute();
+    const build = await file(oyunZip(name), { owner: members[0], purpose: 'game_build', visibility: 'team', ext: 'zip', mime: 'application/zip', name: `${slugify(name)}.zip` });
     await trx.insertInto('game_submissions').values([
       { game_id: g.id, version_no: 1, notes: 'İlk sürüm', source_url: 'https://github.com/example/ornek-oyun', submitted_by: members[0], submitted_at: new Date(ends.getTime() - 20 * 3600_000) },
       { game_id: g.id, version_no: 2, notes: 'Denge ayarları ve sesler', build_file_id: build, html5_status: 'pending', is_final: true, submitted_by: members[1], submitted_at: new Date(ends.getTime() - (i + 1) * 1800_000) },
@@ -308,13 +308,11 @@ async function community(trx: Trx, eventId: string, day: number, organizer: stri
   const save = async (data: Buffer, owner: string) => { const key = `${randomUUID()}.webp`; await writeFile(join(root, key), data, { mode: 0o600 }); return (await trx.insertInto('files').values({ owner_id: owner, event_id: eventId, purpose: 'media', visibility: 'event', original_name: 'ornek.webp', storage_key: key, mime_type: 'image/webp', size_bytes: data.length, sha256: createHash('sha256').update(data).digest() }).returning('id').executeTakeFirstOrThrow()).id; };
   const albums: string[] = [];
   for (const name of ['Eğitimler', 'Game Jam']) albums.push((await trx.insertInto('albums').values({ event_id: eventId, name }).returning('id').executeTakeFirstOrThrow()).id);
-  const captions = ['Sabah oturumu başladı', 'Beyaz tahtada bölüm planı', 'Karakter eskizleri', 'Öğle arası', 'Prototip ilk kez çalıştı', 'Gece vardiyası', 'Ses kaydı', 'Son kontroller'];
-  for (const [i, caption] of captions.entries()) {
-    const [w, h] = i % 3 === 1 ? [1200, 1500] : [1600, 1067], author = people[(i * 3 + 1) % people.length];
-    const desk = Array.from({ length: 4 }, (_, k) => `<rect x="${w * (0.08 + k * 0.23)}" y="${h * (0.52 + ((i + k) % 3) * 0.05)}" width="${w * 0.17}" height="${h * 0.14}" rx="10" fill="${hex(i + k + 1)}"/><circle cx="${w * (0.165 + k * 0.23)}" cy="${h * (0.4 + ((i + k) % 3) * 0.05)}" r="${w * 0.045}" fill="${hex(i + k + 3)}"/>`).join('');
-    const full = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${hex(i + 3)}"/><rect x="${w * 0.1}" y="${h * 0.08}" width="${w * 0.8}" height="${h * 0.22}" fill="#f4f1e8"/><path d="M${w * 0.14} ${h * 0.25} L${w * 0.3} ${h * (0.12 + (i % 4) * 0.02)} L${w * 0.5} ${h * 0.22} L${w * 0.84} ${h * 0.12}" stroke="${hex(i)}" stroke-width="14" fill="none"/>${desk}<rect y="${h * 0.8}" width="${w}" height="${h * 0.2}" fill="#2e282a"/></svg>`)).webp({ quality: 82 }).toBuffer();
+  const tur = day < -100 ? 2 : teams.length ? 1 : 0;
+  for (let i = 0; i < 8; i++) {
+    const { baslik: caption, en: w, boy: h, buyuk, kucuk } = await galeriResmi(i, tur), author = people[(i * 3 + 1) % people.length];
     const created = at(day + 1 + Math.floor(i / 3), 10 + (i % 8));
-    const { id } = await trx.insertInto('media_posts').values({ event_id: eventId, album_id: albums[i < 4 ? 0 : 1], author_id: author, file_id: await save(full, author), thumbnail_file_id: await save(await sharp(full).resize({ width: 640 }).webp({ quality: 74 }).toBuffer(), author), media_type: 'image', caption, is_public: i % 4 !== 3, width: w, height: h, created_at: created > new Date() ? new Date(Date.now() - (9 - i) * 3600_000) : created }).returning('id').executeTakeFirstOrThrow();
+    const { id } = await trx.insertInto('media_posts').values({ event_id: eventId, album_id: albums[i < 4 ? 0 : 1], author_id: author, file_id: await save(buyuk, author), thumbnail_file_id: await save(kucuk, author), media_type: 'image', caption, is_public: i % 4 !== 3, width: w, height: h, created_at: created > new Date() ? new Date(Date.now() - (9 - i) * 3600_000) : created }).returning('id').executeTakeFirstOrThrow();
     await trx.insertInto('media_likes').values(people.slice(i, i + 3 + (i % 5)).map((user_id) => ({ post_id: id, user_id }))).execute();
     if (i % 2 === 0) await trx.insertInto('media_comments').values({ post_id: id, author_id: people[(i + 5) % people.length], body: i ? 'Bu kareyi afişe koyalım.' : 'Harika bir gündü.' }).execute();
     await trx.insertInto('media_tags').values([...(teams[i] ? [{ post_id: id, team_id: teams[i].id }] : []), { post_id: id, user_id: people[(i + 2) % people.length] }]).execute();

@@ -8,7 +8,7 @@ import { hmac, newToken, sha256 } from '../src/common/crypto';
 import { API_ROOT } from '../src/config';
 import { createDatabase, type Database } from '../src/db/database';
 import { samplePdf } from '../src/db/sample-pdf';
-import { sampleGame } from '../src/db/sample-zip';
+import { oyunZip } from '../src/db/ornek-oyunlar';
 import { resetTestDatabase } from './run';
 
 const PORT = 3200, BASE = `http://127.0.0.1:${PORT}`, SECRET = 'performans-olcumu-icin-gecici-anahtar-0123456789';
@@ -115,7 +115,7 @@ async function main() {
     const saved = Number((await db.selectFrom('applications').select((eb) => eb.fn.countAll<string>().as('n')).where('event_id', '=', event.id).where('full_name', '=', 'Yük Testi').executeTakeFirstOrThrow()).n);
     if (saved !== people.length) throw new Error(`Başvuru sayısı tutarsız: ${saved}`);
     // Son dakika teslimi: 60 takım aynı anda ZIP yükler.
-    const zip = sampleGame('Yük', '#335577');
+    const zip = oyunZip('Fenerci');
     const teams = await db.selectFrom('team_members as m').select(['m.team_id', (eb) => eb.fn.min<string>(sql`m.user_id::text`).as('user_id')]).where('m.event_id', '=', event.id).groupBy('m.team_id').execute();
     const captains = await Promise.all(teams.map(async (m) => ({ team: m.team_id, headers: await session(db, m.user_id) })));
     out.bursts.push(await burst(`${captains.length} takım aynı anda oyun teslim eder`, captains.map((c) => async () => { const f = new FormData(); f.append('data', JSON.stringify({ notes: '', sourceUrl: '', downloadUrl: '', html5: true })); f.append('file', new Blob([new Uint8Array(zip)], { type: 'application/zip' }), 'oyun.zip'); return (await fetch(`${BASE}/api/events/${event.id}/teams/${c.team}/submissions`, { method: 'POST', headers: c.headers, body: f })).status; }), 204));
