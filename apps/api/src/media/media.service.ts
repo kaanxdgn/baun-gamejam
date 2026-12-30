@@ -115,12 +115,13 @@ export class MediaService {
   }
 
   async create(auth: Auth, eventId: string, m: Input, file: Upload) {
+    const media = await this.files.prepareMedia(file);
     return this.db.transaction().execute(async (trx) => {
       const e = await trx.selectFrom('events').selectAll().where('id', '=', eventId).executeTakeFirst();
       if (!e || e.status !== 'published') throw conflict('not_published', 'Paylaşım yalnızca yayındaki etkinlikte yapılabilir.');
       if (!settingsOf(e).uploads && !isOrganizer(auth, eventId)) throw conflict('uploads_closed', 'Bu etkinlikte paylaşım kapalı.');
       await this.check(trx, auth, e, m);
-      return this.files.storeMedia(trx, file, { ownerId: auth.userId, eventId }, async (f) => {
+      return this.files.storeMedia(trx, media, { ownerId: auth.userId, eventId }, async (f) => {
         const { id } = await trx.insertInto('media_posts').values({ event_id: eventId, album_id: m.albumId, author_id: auth.userId, file_id: f.fileId, thumbnail_file_id: f.thumbId, media_type: f.type, caption: m.caption, is_public: m.isPublic, width: f.width, height: f.height }).returning('id').executeTakeFirstOrThrow();
         await this.writeTags(trx, auth, eventId, id, m);
         return { id };
@@ -133,7 +134,8 @@ export class MediaService {
       if (post.author_id !== auth.userId && !manages) throw forbidden('Yalnızca kendi paylaşımını düzenleyebilirsin.');
       const e = await trx.selectFrom('events').selectAll().where('id', '=', eventId).executeTakeFirstOrThrow();
       await this.check(trx, auth, e, m, post.is_public);
-      await trx.updateTable('media_posts').set({ caption: m.caption, album_id: m.albumId, is_public: m.isPublic }).where('id', '=', postId).execute();
+      const r = await trx.updateTable('media_posts').set({ caption: m.caption, album_id: m.albumId, is_public: m.isPublic }).where('id', '=', postId).where('status', '<>', 'removed').executeTakeFirst();
+      if (!r.numUpdatedRows) throw notFound('Paylaşım bulunamadı.');
       await this.writeTags(trx, auth, eventId, postId, m);
     });
   }
@@ -197,7 +199,11 @@ export class MediaService {
   async moderate(auth: Auth, eventId: string, postId: string, m: z.infer<typeof moderateSchema>, ip: string) {
     await this.db.transaction().execute(async (trx) => {
       const { post } = await this.inEvent(trx, auth, eventId, postId);
-      if (m.action !== 'dismiss') await trx.updateTable('media_posts').set({ status: m.action === 'hide' ? 'hidden' : 'visible', moderation_reason: m.action === 'hide' ? m.reason : null }).where('id', '=', postId).execute();
+      if (m.action !== 'dismiss') {
+        // Sahibi o anda silmişse karar uygulanmaz; silinen paylaşım geri gelmez.
+        const r = await trx.updateTable('media_posts').set({ status: m.action === 'hide' ? 'hidden' : 'visible', moderation_reason: m.action === 'hide' ? m.reason : null }).where('id', '=', postId).where('status', '<>', 'removed').executeTakeFirst();
+        if (!r.numUpdatedRows) throw notFound('Paylaşım bulunamadı.');
+      }
       await trx.updateTable('media_reports').set({ resolved_at: new Date(), resolved_by: auth.userId }).where('post_id', '=', postId).where('resolved_at', 'is', null).execute();
       if (m.action === 'hide') await notify(trx, { userIds: [post.author_id], eventId, kind: 'media_hidden', title: 'Bir paylaşımın yayından kaldırıldı', body: m.reason ?? '' });
       await audit(trx, { actorId: auth.userId, action: `media.${m.action}`, eventId, entityType: 'media', entityId: postId, detail: { reason: m.reason }, ip });
