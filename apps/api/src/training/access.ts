@@ -18,8 +18,10 @@ export async function requireTeacher(db: Queryable, auth: Auth, eventId: string,
   if (!r.canTeach) throw forbidden('Bu işlemi yalnızca eğitimin eğitmenleri ve organizatörler yapabilir.');
   return r.training;
 }
-export async function lockActiveEvent(trx: Trx, eventId: string) {
-  const e = await trx.selectFrom('events').selectAll().where('id', '=', eventId).forUpdate().executeTakeFirst();
+/** shared: aynı kilidi alanlar birbirini beklemez, etkinliği değiştiren işlemler (FOR UPDATE) hepsinin bitmesini bekler. */
+export async function lockActiveEvent(trx: Trx, eventId: string, shared = false) {
+  const q = trx.selectFrom('events').selectAll().where('id', '=', eventId);
+  const e = await (shared ? q.forShare() : q.forUpdate()).executeTakeFirst();
   if (!e) throw forbidden();
   if (e.status === 'archived') throw conflict('archived', 'Arşivlenmiş etkinlik değiştirilemez.');
   return e;

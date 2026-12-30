@@ -16,8 +16,8 @@ export async function findTeam(db: Queryable, auth: Auth, eventId: string, teamI
   const roles = rolesIn(auth, eventId);
   return { team, isMember: !!row && roles.includes('participant'), manages: isOrganizer(auth, eventId), mentors: roles.includes('instructor') || roles.includes('assistant_instructor') };
 }
-export async function lockTeamAsMember(trx: Trx, auth: Auth, eventId: string, teamId: string) {
-  const event = await lockActiveEvent(trx, eventId);
+export async function lockTeamAsMember(trx: Trx, auth: Auth, eventId: string, teamId: string, shared = false) {
+  const event = await lockActiveEvent(trx, eventId, shared);
   const r = await findTeam(trx, auth, eventId, teamId);
   if (!r.isMember) throw forbidden('Bu işlemi yalnızca takım üyeleri yapabilir.');
   if (event.status !== 'published') throw conflict('not_published', 'Etkinlik yayında değil.');

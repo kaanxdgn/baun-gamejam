@@ -65,6 +65,8 @@ export class PrivacyService {
   /** Hesap satırı kalır ama kişiye bağlanamaz: oyun, puan ve yoklama kayıtlarının bütünlüğü bozulmaz. */
   async erase(actorId: string, userId: string, ip: string) {
     const files = await this.db.transaction().execute(async (trx) => {
+      // Başvuru ve takım işlemleri önce etkinliği kilitler; burada da aynı sıra izlenir, yoksa iki işlem birbirini bekleyip kilitlenir.
+      await sql`SELECT id FROM events WHERE status <> 'archived' AND id IN (SELECT event_id FROM role_assignments WHERE user_id = ${userId} UNION SELECT event_id FROM applications WHERE user_id = ${userId}) ORDER BY id FOR UPDATE`.execute(trx);
       const u = await trx.selectFrom('users').select(['id', 'erased_at']).where('id', '=', userId).forUpdate().executeTakeFirst();
       if (!u) throw notFound('Kullanıcı bulunamadı.');
       if (u.erased_at) throw conflict('erased', 'Bu hesap zaten silinmiş.');

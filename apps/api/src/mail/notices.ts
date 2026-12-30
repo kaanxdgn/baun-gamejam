@@ -8,7 +8,8 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1
 export async function notify(db: Queryable, n: NoticeInput) {
   const users = [...new Set(n.userIds)];
   if (!users.length) return;
-  await db.insertInto('notifications').values(users.map((user_id) => ({ user_id, event_id: n.eventId ?? null, kind: n.kind, title: clip(n.title, 200), body: clip(n.body ?? '', 1000), link: n.link ?? null, dedupe_key: n.dedupeKey ?? null })))
+  // PostgreSQL tek sorguda en çok 65.535 değer alır; kalabalık listeler parça parça yazılır.
+  for (let i = 0; i < users.length; i += 1000) await db.insertInto('notifications').values(users.slice(i, i + 1000).map((user_id) => ({ user_id, event_id: n.eventId ?? null, kind: n.kind, title: clip(n.title, 200), body: clip(n.body ?? '', 1000), link: n.link ?? null, dedupe_key: n.dedupeKey ?? null })))
     .onConflict((oc) => oc.columns(['user_id', 'dedupe_key']).doNothing()).execute();
 }
 

@@ -7,6 +7,7 @@ import { type MaterialKind, MEDIA_IMAGE_BYTES } from '@gj/shared';
 import type { Response } from 'express';
 import sharp from 'sharp';
 import { badRequest, conflict, notFound } from '../common/errors';
+import { limiter } from '../common/limit';
 import { API_ROOT, CONFIG, type Config } from '../config';
 import { DATABASE, type Database, type Queryable } from '../db/database';
 import { cleanVideo, inspectBuild, inspectMaterial, inspectPdf } from './inspect';
@@ -19,7 +20,11 @@ const EVENT_MATERIAL_QUOTA = 2048 * MB;
 const EVENT_MEDIA_QUOTA = 5120 * MB;
 const PERSON_MEDIA_QUOTA = 500 * MB;
 export interface Upload { buffer: Buffer; originalname: string }
+export interface EncodedImage { webp: Buffer; originalname: string }
+/** Görsel işleme, Node'un şifre ve sıkıştırma için de kullandığı dört iş parçacığını paylaşır. Hepsini doldurursa giriş ve sayfalar bekler; bu yüzden iki görsel birden işlenir. */
+const withImageSlot = limiter(2);
 interface Stored { buffer: Buffer; name: string; mime: string; ext: string }
+export interface PreparedMedia { main: Stored; thumb: Stored | null; type: 'image' | 'video'; width: number | null; height: number | null }
 
 /** Dosyalar web kökünün dışında, rastgele adla durur. Kullanıcının verdiği ad yalnızca indirirken gösterilir. */
 @Injectable()
@@ -68,14 +73,19 @@ export class FilesService {
   }
 
   /** Görsel yeniden kodlanır: konum gibi üst veriler ve görsele gizlenmiş içerik kaybolur. SVG kabul edilmez. */
-  async storeImage<T>(db: Queryable, up: Upload, meta: { ownerId: string; eventId: string; purpose: string; width: number }, fn: (fileId: string) => Promise<T>) {
-    let buffer: Buffer;
+  async encodeImage(up: Upload, width: number): Promise<EncodedImage> {
     try {
-      const img = sharp(up.buffer, { limitInputPixels: 50_000_000, failOn: 'error' });
-      const { format } = await img.metadata();
-      if (!['jpeg', 'png', 'webp'].includes(format ?? '')) throw new Error('format');
-      buffer = await img.rotate().resize({ width: meta.width, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+      return await withImageSlot(async () => {
+        const img = sharp(up.buffer, { limitInputPixels: 50_000_000, failOn: 'error' });
+        const { format } = await img.metadata();
+        if (!['jpeg', 'png', 'webp'].includes(format ?? '')) throw new Error('format');
+        return { webp: await img.rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(), originalname: up.originalname };
+      });
     } catch { throw badRequest('file_rejected', 'JPEG, PNG veya WebP biçiminde bir görsel seç.', { image: 'JPEG, PNG veya WebP biçiminde bir görsel seç' }); }
+  }
+  /** Çok kişinin aynı anda yükleyebildiği yerlerde görsel, transaction açılmadan encodeImage ile hazırlanıp verilir. */
+  async storeImage<T>(db: Queryable, up: Upload | EncodedImage, meta: { ownerId: string; eventId: string; purpose: string; width: number }, fn: (fileId: string) => Promise<T>) {
+    const { webp: buffer } = 'webp' in up ? up : await this.encodeImage(up, meta.width);
     const used = await db.selectFrom('files').select((eb) => eb.fn.sum<string>('size_bytes').as('n')).where('event_id', '=', meta.eventId).where('visibility', '=', 'public').where('deleted_at', 'is', null).executeTakeFirst();
     if (Number(used?.n ?? 0) + buffer.length > EVENT_IMAGE_QUOTA) throw conflict('storage_quota', 'Etkinliğin görsel alanı doldu.');
     return this.store(db, { buffer, name: safeName(up.originalname, 'webp'), mime: 'image/webp', ext: 'webp' }, { ...meta, visibility: 'public' }, fn);
@@ -84,8 +94,10 @@ export class FilesService {
   /**
    * Paylaşım dosyaları her zaman yetki denetimli adresten sunulur; gizlenen paylaşım o anda erişilmez olur.
    * Görsel ve küçük hâli yeniden kodlanır, videonun konum ve cihaz bilgisi silinir.
+   * Transaction açılmadan çağrılır: küçültme uzun sürer, o sırada veritabanı bağlantısı tutulursa bütün site bekler.
    */
-  async storeMedia<T>(db: Queryable, up: Upload, meta: { ownerId: string; eventId: string }, fn: (m: { fileId: string; thumbId: string | null; type: 'image' | 'video'; width: number | null; height: number | null }) => Promise<T>): Promise<T> {
+  prepareMedia(up: Upload): Promise<PreparedMedia> { return withImageSlot(() => this.cleanMedia(up)); }
+  private async cleanMedia(up: Upload): Promise<PreparedMedia> {
     const video = cleanVideo(up.buffer);
     let main: Stored, thumb: Stored | null = null, width: number | null = null, height: number | null = null;
     if (video) main = { buffer: video, name: safeName(up.originalname, 'mp4'), mime: 'video/mp4', ext: 'mp4' };
@@ -101,12 +113,14 @@ export class FilesService {
         thumb = { buffer: await sharp(big.data).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer(), name, mime: 'image/webp', ext: 'webp' };
       } catch { throw badRequest('file_rejected', 'JPEG, PNG, WebP fotoğraf veya MP4 video seç.', { file: 'JPEG, PNG, WebP fotoğraf veya MP4 video seç' }); }
     }
+    return { main, thumb, type: video ? 'video' : 'image', width, height };
+  }
+  async storeMedia<T>(db: Queryable, { main, thumb, type, width, height }: PreparedMedia, meta: { ownerId: string; eventId: string }, fn: (m: { fileId: string; thumbId: string | null; type: 'image' | 'video'; width: number | null; height: number | null }) => Promise<T>): Promise<T> {
     const size = main.buffer.length + (thumb?.buffer.length ?? 0);
     const used = await db.selectFrom('files').select((eb) => [eb.fn.sum<string>('size_bytes').as('event'), eb.fn.sum<string>('size_bytes').filterWhere('owner_id', '=', meta.ownerId).as('mine')]).where('event_id', '=', meta.eventId).where('purpose', '=', 'media').where('deleted_at', 'is', null).executeTakeFirstOrThrow();
     if (Number(used.mine ?? 0) + size > PERSON_MEDIA_QUOTA) throw conflict('storage_quota', 'Bu etkinlikteki paylaşım alanın doldu. Eski bir paylaşımını silebilirsin.');
     if (Number(used.event ?? 0) + size > EVENT_MEDIA_QUOTA) throw conflict('storage_quota', 'Etkinliğin paylaşım alanı doldu.');
     const m = { ...meta, purpose: 'media', visibility: 'event' as const };
-    const type = video ? ('video' as const) : ('image' as const);
     return this.store(db, main, m, (fileId) => (thumb ? this.store(db, thumb, m, (thumbId) => fn({ fileId, thumbId, type, width, height })) : fn({ fileId, thumbId: null, type, width, height })));
   }
   /** Yetki kontrolü çağıranın sorumluluğundadır. Videoda ileri sarma için aralık isteklerini destekler. */

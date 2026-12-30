@@ -90,6 +90,9 @@ async function main() {
   const id = async (n: number) => (await db.selectFrom('users').select('id').where('email', '=', `kisi${n}@ogr.balikesir.edu.tr`).executeTakeFirstOrThrow()).id;
   const organizer = await session(db, (await db.selectFrom('role_assignments').select('user_id').where('event_id', '=', event.id).where('role', '=', 'organizer').executeTakeFirstOrThrow()).user_id);
   const participant = await session(db, (await db.selectFrom('team_members').select('user_id').where('event_id', '=', event.id).executeTakeFirstOrThrow()).user_id);
+  // Etkinlik 3'te teslim süresi bitmiştir, jüri bütün oyunları görür.
+  const judged = await db.selectFrom('events').select('id').where('slug', '=', 'etkinlik-3').executeTakeFirstOrThrow();
+  const jury = await session(db, (await db.selectFrom('role_assignments').select('user_id').where('event_id', '=', judged.id).where('role', '=', 'jury').executeTakeFirstOrThrow()).user_id);
   const admin = await id(17);
   await db.insertInto('role_assignments').values({ user_id: admin, role: 'system_admin' }).execute();
   const adminHeaders = await session(db, admin);
@@ -97,7 +100,7 @@ async function main() {
   const plans: [string, string, Record<string, string>?][] = [
     ['Ana sayfa verisi', '/api/public/events'], ['Etkinlik sayfası', '/api/public/events/etkinlik-3'], ['Oyun listesi (60 oyun)', '/api/public/events/etkinlik-3/games'], ['Galeri (2.000 paylaşım)', '/api/public/events/etkinlik-3/media'], ['Arşiv ve oyun araması', '/api/public/archive?q=oyun'],
     ['Oturum bilgisi', '/api/auth/me', participant], ['Bildirimler (100.000 kayıt)', '/api/notifications', participant], ['Üye galerisi', '/api/public/events/etkinlik-12/media', participant], ['Yarışma sayfası', `/api/events/${event.id}/jam`, participant],
-    ['Başvuru listesi (puanlı, sıralı)', `/api/events/${event.id}/applications?sort=gpa&dir=desc`, organizer], ['Başvuru araması', `/api/events/${event.id}/applications?search=${encodeURIComponent('Kişi 39')}`, organizer], ['Başvuru raporu', `/api/events/${event.id}/reports/applications`, organizer], ['Devam raporu', `/api/events/${event.id}/reports/training`, organizer], ['Yıl karşılaştırması', '/api/reports/years', organizer],
+    ['Başvuru listesi (puanlı, sıralı)', `/api/events/${event.id}/applications?sort=gpa&dir=desc`, organizer], ['Başvuru araması', `/api/events/${event.id}/applications?search=${encodeURIComponent('Kişi 39')}`, organizer], ['Başvuru raporu', `/api/events/${event.id}/reports/applications`, organizer], ['Devam raporu', `/api/events/${event.id}/reports/training`, organizer], ['Yıl karşılaştırması', '/api/reports/years', organizer], ['Seçim ön izlemesi (400 aday)', `/api/events/${event.id}/selection`, organizer], ['Jüri oyun listesi (60 oyun)', `/api/events/${judged.id}/jury/games`, jury],
     ['Hesap araması (5.000 hesap)', '/api/admin/users?search=ki%C5%9Fi', adminHeaders], ['Denetim kaydı (200.000 kayıt)', '/api/admin/audit', adminHeaders],
   ];
   const out: { cached: Row[]; plain: Row[]; bursts: Awaited<ReturnType<typeof burst>>[] } = { cached: [], plain: [], bursts: [] };
