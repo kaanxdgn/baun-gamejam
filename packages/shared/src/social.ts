@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blankToNull, type EventRole, httpUrl, ROLES, uuid } from './common';
+import { blankToNull, type EventRole, httpUrl, ROLES, trAmount, uuid } from './common';
 import { type TaskStatus, TASK_STATUS } from './jam';
 
 const text = (max: number) => z.string().trim().max(max, `En fazla ${max} karakter yaz`);
@@ -7,9 +7,7 @@ const when = z.iso.datetime({ offset: true, error: 'Tarih ve saat seç' });
 const day = z.iso.date('Tarih seç');
 const eventRoles = ROLES.filter((r) => r !== 'system_admin') as [EventRole, ...EventRole[]];
 /** Tutar arayüzde TL olarak yazılır, veritabanında kuruş olarak tam sayı saklanır. */
-/** Türkçe yazım: 1.250 bin iki yüz elli liradır, 1.234,56 kuruşludur. Binlik noktalar atılır, virgül ondalık ayracı olur. */
-const readAmount = (v: string) => (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(v) ? v.replaceAll('.', '') : v).replace(',', '.');
-const money = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : readAmount(v.trim())) : v), z.coerce.number('Tutar yaz').min(0, 'Tutar negatif olamaz').max(100_000_000, 'Tutar çok yüksek')).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4, 'En fazla iki ondalık basamak yaz');
+const money = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : trAmount(v)) : v), z.coerce.number('Tutar yaz').min(0, 'Tutar negatif olamaz').max(100_000_000, 'Tutar çok yüksek')).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4, 'En fazla iki ondalık basamak yaz');
 
 // Ayarlar
 export const mediaSettingsSchema = z.object({ uploads: z.boolean(), publicPosts: z.enum(['members', 'organizers']) });

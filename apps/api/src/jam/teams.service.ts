@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Category, creativeSchema, CreativeProgress, EventSettings, Generation, MyCreative, ProposedTeam, TeamAdmin, TeamSettings, TeamSummary } from '@gj/shared';
 import type { z } from 'zod';
+import { inviteNext } from '../applications/decisions';
 import type { Auth } from '../common/access';
 import { audit } from '../common/audit';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
@@ -207,11 +208,12 @@ export class TeamsService {
       const r = await trx.deleteFrom('role_assignments').where('event_id', '=', eventId).where('user_id', '=', userId).where('role', '=', 'participant').returning('id').executeTakeFirst();
       if (!r) throw notFound('Kişi bu etkinliğin katılımcısı değil.');
       if (gone) await trx.updateTable('team_tasks').set({ assignee_id: null }).where('team_id', '=', gone.team_id).where('assignee_id', '=', userId).where('status', '<>', 'done').execute();
-      const a = await trx.selectFrom('applications').select(['id', 'status']).where('event_id', '=', eventId).where('user_id', '=', userId).executeTakeFirst();
+      const a = await trx.selectFrom('applications').select(['id', 'status', 'category']).where('event_id', '=', eventId).where('user_id', '=', userId).executeTakeFirst();
       if (a?.status === 'accepted') {
         await trx.updateTable('invitations').set({ status: 'cancelled' }).where('application_id', '=', a.id).where('status', '=', 'confirmed').execute();
         await trx.updateTable('applications').set({ status: 'withdrawn' }).where('id', '=', a.id).execute();
         await trx.insertInto('selection_decisions').values({ application_id: a.id, from_status: 'accepted', to_status: 'withdrawn', is_manual: true, reason, decided_by: auth.userId }).execute();
+        await inviteNext(trx, eventId, a.category);
       }
       await audit(trx, { actorId: auth.userId, action: 'participant.left', eventId, entityType: 'user', entityId: userId, detail: { self: auth.userId === userId, reason }, ip });
     });

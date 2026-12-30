@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { type ApplicationDetail, type applicationQuery, type ApplicationRow, BUILT_IN_FIELDS, type Category, CATEGORIES, CLASS_YEARS, APPLICATION_STATUS, type decisionSchema, type EventSettings, INVITATION_STATUS, type Page, type RankedApplication, type reviewSchema, type SelectionPreview } from '@gj/shared';
+import { type ApplicationDetail, type applicationQuery, type ApplicationRow, BUILT_IN_FIELDS, type Category, CATEGORIES, CLASS_YEARS, APPLICATION_STATUS, type decisionSchema, type EventSettings, INVITATION_STATUS, type Page, type RankedApplication, type reviewSchema, type SelectionPreview, type verifySchema } from '@gj/shared';
 import type { Response } from 'express';
 import { sql } from 'kysely';
 import type { z } from 'zod';
@@ -12,7 +12,7 @@ import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DATABASE, type Database, type Queryable, type Trx } from '../db/database';
 import { readCriteria, readFields } from '../events/config.service';
 import { FilesService } from '../files/files.service';
-import { decide } from './decisions';
+import { decide, inviteNext } from './decisions';
 import { GithubService } from './github.service';
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -73,7 +73,7 @@ export class ReviewService {
     const visible = reviews.filter((r) => row.mine || r.reviewer_id === auth.userId);
     const answers = { ...(a.extra as Record<string, unknown>), ...Object.fromEntries(BUILT_IN_FIELDS.map((k) => [k, a[k]])) };
     return {
-      ...toRow(row), phone: a.phone, githubUrl: a.github_url, transcriptName: file.original_name, respondBy: invite?.respond_by.toISOString() ?? null, criteria, bonus: Number(board.bonus), hiddenReviews: reviews.length - visible.length,
+      ...toRow(row), phone: a.phone, githubUrl: a.github_url, transcriptName: file.original_name, respondBy: invite?.respond_by.toISOString() ?? null, criteria, version: a.version, bonus: Number(board.bonus), hiddenReviews: reviews.length - visible.length,
       answers: Object.entries(answers).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => ({ label: fields.find((f) => f.key === k)?.label ?? k, value: v === true ? 'Evet' : Array.isArray(v) ? v.join(', ') : String(v) })),
       reviews: visible.map((r) => {
         const own = Object.fromEntries(scores.filter((s) => s.review_id === r.id).map((s) => [s.criterion_id, Number(s.score)]));
@@ -118,10 +118,11 @@ export class ReviewService {
     });
   }
 
-  async verify(auth: Auth, eventId: string, id: string, verified: boolean, ip: string) {
+  async verify(auth: Auth, eventId: string, id: string, { verified, version }: z.infer<typeof verifySchema>, ip: string) {
     await this.locked(eventId, async (trx) => {
       const a = await this.find(trx, eventId, id);
-      if (a.user_id === auth.userId) throw forbidden('Kendi öğrenci durumunu onaylayamazsın. Başka bir organizatör yapmalı.');
+      if (a.user_id === auth.userId) throw forbidden('Kendi başvurunu onaylayamazsın.');
+      if (version !== undefined && version !== a.version) throw conflict('stale', 'Aday, sen bakarken başvurusunu değiştirdi. Sayfayı yenileyip güncel transkripti incele.');
       if (!verified && a.status === 'accepted') throw conflict('decided', 'Kabul edilmiş adayın öğrenci onayı kaldırılamaz.');
       await trx.updateTable('applications').set(verified ? { student_verified_at: new Date(), student_verified_by: auth.userId } : { student_verified_at: null, student_verified_by: null }).where('id', '=', id).execute();
       await audit(trx, { actorId: auth.userId, action: verified ? 'application.verified' : 'application.verification_removed', eventId, entityType: 'application', entityId: id, ip });
@@ -131,9 +132,10 @@ export class ReviewService {
   async manualDecision(auth: Auth, eventId: string, id: string, input: z.infer<typeof decisionSchema>, ip: string) {
     await this.locked(eventId, async (trx) => {
       const a = await this.find(trx, eventId, id);
-      if (a.user_id === auth.userId) throw forbidden('Kendi başvurun hakkında karar veremezsin. Başka bir organizatör yapmalı.');
+      if (a.user_id === auth.userId) throw forbidden('Kendi başvurun hakkında karar veremezsin.');
       await decide(trx, a, input.status, { actorId: auth.userId, manual: true, reason: input.reason });
       await audit(trx, { actorId: auth.userId, action: 'application.decided', eventId, entityType: 'application', entityId: id, detail: { from: a.status, to: input.status, reason: input.reason }, ip });
+      if (a.status === 'accepted') await inviteNext(trx, eventId, a.category, a.id);
     });
   }
 
@@ -170,14 +172,22 @@ export class ReviewService {
       const plan = await this.compute(trx, eventId);
       if (plan.token !== token) throw conflict('stale', 'Liste sen bakarken değişti. Yeni sıralamayı inceleyip tekrar dene.');
       const counts = { accepted: 0, waitlisted: 0, rejected: 0 };
+      let moved = 0;
       for (const c of plan.categories) {
         let rank = 0;
         for (const r of c.ranked) {
-          await decide(trx, await this.find(trx, eventId, r.id), r.proposed, { actorId: auth.userId, manual: false, reason: `Puan sıralaması: ${r.final}`, ...(r.proposed === 'waitlisted' && { rank: ++rank }) });
+          const a = await this.find(trx, eventId, r.id);
+          if (r.proposed === 'waitlisted') rank++;
+          if (a.status === r.proposed) {
+            // Zaten yedekte: yalnızca sırası güncellenir, aynı e-posta ikinci kez gitmez.
+            if (a.waitlist_rank !== rank) { await trx.updateTable('applications').set({ waitlist_rank: rank }).where('id', '=', a.id).execute(); moved++; }
+            continue;
+          }
+          await decide(trx, a, r.proposed, { actorId: auth.userId, manual: false, reason: `Puan sıralaması: ${r.final}`, ...(r.proposed === 'waitlisted' && { rank }) });
           counts[r.proposed]++;
         }
       }
-      if (!counts.accepted && !counts.waitlisted && !counts.rejected) throw conflict('nothing_to_apply', 'Sıralanacak başvuru yok.');
+      if (!counts.accepted && !counts.waitlisted && !counts.rejected && !moved) throw conflict('nothing_to_apply', 'Uygulanacak yeni bir sonuç yok.');
       await audit(trx, { actorId: auth.userId, action: 'selection.applied', eventId, entityType: 'event', entityId: eventId, detail: counts, ip });
       return counts;
     });

@@ -14,7 +14,10 @@ import { closeInvitation } from './decisions';
 const invalid = (fields: Record<string, string>) => badRequest('validation', 'Bazı alanları düzeltmen gerekiyor.', fields);
 
 /** Karar işlemleriyle aynı kilit: aday geri çekilirken veya güncellerken seçim araya giremez. */
-const lockEvent = (trx: Trx, eventId: string) => trx.selectFrom('events').select('id').where('id', '=', eventId).forUpdate().execute();
+async function lockEvent(trx: Trx, eventId: string) {
+  const e = await trx.selectFrom('events').select('status').where('id', '=', eventId).forUpdate().executeTakeFirst();
+  if (e?.status === 'archived') throw conflict('archived', 'Arşivlenmiş etkinlik değiştirilemez.');
+}
 
 export async function readFaculties(db: Queryable, activeOnly: boolean): Promise<Faculty[]> {
   const [f, d] = await Promise.all([db.selectFrom('faculties').selectAll().orderBy('name').execute(), db.selectFrom('departments').selectAll().orderBy('name').execute()]);
@@ -51,7 +54,7 @@ export class ApplicantService {
     return rows.map((a) => {
       const inv = invites.filter((i) => i.application_id === a.id).at(-1);
       return {
-        id: a.id, eventId: a.event_id, eventName: a.event_name, eventSlug: a.event_slug, status: a.status, createdAt: a.created_at.toISOString(), updatedAt: a.updated_at.toISOString(),
+        id: a.id, eventId: a.event_id, eventName: a.event_name, eventSlug: a.event_slug, archived: a.event_status === 'archived', status: a.status, createdAt: a.created_at.toISOString(), updatedAt: a.updated_at.toISOString(),
         canEdit: ['submitted', 'withdrawn'].includes(a.status) && !inv && a.event_status === 'published' && !!a.application_ends_at && Date.now() < a.application_ends_at.getTime(),
         data: {
           fullName: a.full_name, phone: a.phone, studentNo: a.student_no, facultyId: a.faculty_id, departmentId: a.department_id, classYear: a.class_year, gpa: Number(a.gpa), category: a.category,
@@ -66,9 +69,8 @@ export class ApplicantService {
     if (!file) throw invalid({ transcript: 'Transkriptini PDF olarak ekle' });
     await this.save(async (trx) => {
       const { columns, email } = await this.prepare(trx, auth, eventId, input);
-      const previous = await trx.selectFrom('applications').select('id').where('event_id', '<>', eventId).where('status', '=', 'rejected').where((eb) => eb.or([eb('student_no', '=', input.studentNo), eb('user_id', '=', auth.userId)])).limit(1).executeTakeFirst();
       await this.files.storeTranscript(trx, file, { ownerId: auth.userId, eventId }, async (fileId) => {
-        const { id } = await trx.insertInto('applications').values({ ...columns, event_id: eventId, user_id: auth.userId, email, transcript_file_id: fileId, previously_rejected: !!previous }).returning('id').executeTakeFirstOrThrow();
+        const { id } = await trx.insertInto('applications').values({ ...columns, event_id: eventId, user_id: auth.userId, email, transcript_file_id: fileId }).returning('id').executeTakeFirstOrThrow();
         await trx.insertInto('role_assignments').values({ user_id: auth.userId, role: 'applicant', event_id: eventId }).onConflict((oc) => oc.columns(['user_id', 'role', 'event_id']).doNothing()).execute();
         await enqueueEmail(trx, { to: email, userId: auth.userId, eventId, template: 'application_received', dedupeKey: `application_received:${id}` });
         await audit(trx, { actorId: auth.userId, action: 'application.submitted', eventId, entityType: 'application', entityId: id, ip });
@@ -76,7 +78,7 @@ export class ApplicantService {
     });
   }
 
-  /** Süre içinde güncelleme. Geri çekilmiş başvuru yeniden gönderilmiş sayılır. Öğrenci onayı, belge veya numara değişince düşer. */
+  /** Süre içinde güncelleme. Geri çekilmiş başvuru yeniden gönderilmiş sayılır. Öğrenci onayı, belge veya transkriptte yazan bir bilgi değişince düşer. */
   async update(auth: Auth, eventId: string, input: ApplicationInput, file: Upload | undefined, ip: string) {
     const old = await this.save(async (trx) => {
       await lockEvent(trx, eventId);
@@ -85,7 +87,7 @@ export class ApplicantService {
       if (!['submitted', 'withdrawn'].includes(a.status) || await trx.selectFrom('invitations').select('id').where('application_id', '=', a.id).executeTakeFirst()) throw conflict('decided', 'Sonuçlanan başvuru değiştirilemez.');
       const { columns } = await this.prepare(trx, auth, eventId, input);
       const set = async (extra: { transcript_file_id?: string }) => {
-        const keepVerified = !extra.transcript_file_id && a.student_no === input.studentNo;
+        const keepVerified = !extra.transcript_file_id && a.student_no === input.studentNo && a.faculty_id === input.facultyId && a.department_id === input.departmentId && a.class_year === input.classYear && Number(a.gpa).toFixed(2) === input.gpa.toFixed(2);
         await trx.updateTable('applications').set({ ...columns, ...extra, status: 'submitted', version: a.version + 1, ...(!keepVerified && { student_verified_at: null, student_verified_by: null }) }).where('id', '=', a.id).execute();
       };
       if (file) await this.files.storeTranscript(trx, file, { ownerId: auth.userId, eventId }, (fileId) => set({ transcript_file_id: fileId })); else await set({});
@@ -106,11 +108,13 @@ export class ApplicantService {
     const dep = await trx.selectFrom('departments as d').innerJoin('faculties as f', 'f.id', 'd.faculty_id').select('d.id').where('d.id', '=', i.departmentId).where('d.faculty_id', '=', i.facultyId).where('d.is_active', '=', true).where('f.is_active', '=', true).executeTakeFirst();
     if (!dep) errors.departmentId = 'Fakülteye ait bir bölüm seç';
     if (Object.keys(errors).length) throw invalid(errors);
+    // Numara sonradan düzeltilebilir; önceki ret bu yüzden güncellemede de yeniden aranır.
+    const previous = await trx.selectFrom('applications').select('id').where('event_id', '<>', eventId).where('status', '=', 'rejected').where((eb) => eb.or([eb('student_no', '=', i.studentNo), eb('user_id', '=', auth.userId)])).limit(1).executeTakeFirst();
     const text = (k: string) => (values[k] as string | undefined) ?? null;
     const extra = Object.fromEntries(Object.entries(values).filter(([k]) => !(BUILT_IN_FIELDS as readonly string[]).includes(k)));
     return { email, columns: {
       full_name: i.fullName, phone: i.phone, student_no: i.studentNo, faculty_id: i.facultyId, department_id: i.departmentId, class_year: i.classYear, gpa: i.gpa, category: i.category,
-      github_url: text('github_url'), portfolio_url: text('portfolio_url'), experience: text('experience'), tools: text('tools'), motivation: text('motivation'), extra: JSON.stringify(extra),
+      github_url: text('github_url'), portfolio_url: text('portfolio_url'), experience: text('experience'), tools: text('tools'), motivation: text('motivation'), extra: JSON.stringify(extra), previously_rejected: !!previous,
     } };
   }
 
