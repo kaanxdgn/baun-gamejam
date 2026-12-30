@@ -75,7 +75,8 @@ test('pencere açıkken bildirim görünür, Esc yalnızca üstteki pencereyi ka
 
 test('işlem kayıtlarının ayrıntısı Türkçedir ve tablo klavyeyle kaydırılır', async ({ page }) => {
   await login(page, 'yonetici');
-  await page.goto('/yonetim?bolum=kayitlar');
+  await page.getByRole('link', { name: /İlk Adım/ }).first().click();
+  await page.goto(`${page.url()}?bolum=kayitlar`);
   await expect(page.getByText(/tür: Yardımcı eğitmen; adet: \d/).first()).toBeVisible();
   await expect(page.getByText(/kind:|count:/)).toHaveCount(0);
   await page.getByRole('group', { name: 'İşlem kayıtları tablosu' }).focus();
